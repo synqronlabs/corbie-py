@@ -32,7 +32,7 @@ theme:
 nav:
   - Home: index.md
   - SMTP submission: submission.md
-  - Webhooks: webhooks.md
+  - Signed endpoint requests: webhooks.md
   - MIME parsing: mime.md
   - Feedback: feedback.md
   - Notifications: notifications.md

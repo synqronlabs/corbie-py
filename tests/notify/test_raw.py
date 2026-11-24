@@ -10,8 +10,8 @@ from typing import TYPE_CHECKING
 import pytest
 
 from mxraven._internal.http import HttpResponse
-from mxraven.errors import WebhookError
-from mxraven.webhook import RawEmail
+from mxraven.errors import RawEmailError
+from mxraven.notify import RawEmail
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -69,12 +69,12 @@ def test_fetch_defaults_token_type_to_bearer() -> None:
 
 
 def test_fetch_rejects_size_mismatch() -> None:
-    with pytest.raises(WebhookError, match="size"):
+    with pytest.raises(RawEmailError, match="size"):
         raw(size_bytes=len(BODY) + 1).fetch(transport=FakeTransport())
 
 
 def test_fetch_rejects_oversized_body() -> None:
-    with pytest.raises(WebhookError, match="exceeds"):
+    with pytest.raises(RawEmailError, match="exceeds"):
         raw(size_bytes=5).fetch(transport=FakeTransport())
 
 
@@ -89,7 +89,7 @@ def test_fetch_async() -> None:
 
 
 def test_fetch_rejects_digest_mismatch() -> None:
-    with pytest.raises(WebhookError, match="SHA-256"):
+    with pytest.raises(RawEmailError, match="SHA-256"):
         raw(sha256_hex="0" * 64).fetch(transport=FakeTransport())
 
 
@@ -98,12 +98,12 @@ def test_fetch_accepts_any_2xx() -> None:
 
 
 def test_fetch_rejects_non_success() -> None:
-    with pytest.raises(WebhookError, match="401"):
+    with pytest.raises(RawEmailError, match="401"):
         raw().fetch(transport=FakeTransport(status=401, reason="Unauthorized", body=b""))
 
 
 def test_fetch_requires_url_and_token() -> None:
-    with pytest.raises(WebhookError, match="URL"):
+    with pytest.raises(RawEmailError, match="URL"):
         raw(url="").fetch(transport=FakeTransport())
-    with pytest.raises(WebhookError, match="token"):
+    with pytest.raises(RawEmailError, match="token"):
         raw(access_token="").fetch(transport=FakeTransport())

@@ -29,7 +29,6 @@ SECRET = "api-key-secret"
 
 ACCEPTED_BODY = json.dumps(
     {
-        "event_type": "inbound_email",
         "task_id": "task-1",
         "tenant_id": "tenant-1",
         "listener_id": LISTENER,
@@ -37,7 +36,7 @@ ACCEPTED_BODY = json.dumps(
         "accepted_at_utc": 1700000000,
         "occurred_at_utc": 1700000001,
         "routing_decision": {
-            "terminal_action": "TERMINAL_ACTION_TYPE_DELIVER_WEBHOOK",
+            "terminal_action": "TERMINAL_ACTION_TYPE_DELIVER",
             "used_listener_default": False,
         },
         "envelope": {"mail_from": "sender@example.com", "rcpt_to": ["rcpt@example.com"]},

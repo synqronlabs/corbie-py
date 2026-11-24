@@ -1,4 +1,4 @@
-"""Framework-neutral webhook request representation and adapters."""
+"""Framework-neutral signed endpoint request representation and adapters."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ __all__ = ["WebhookRequest"]
 
 @dataclass(frozen=True, slots=True)
 class WebhookRequest:
-    """The parts of an inbound HTTP request the signature covers.
+    """The parts of an inbound signed endpoint request the signature covers.
 
     Header names are stored lowercased so lookups are case-insensitive.
 

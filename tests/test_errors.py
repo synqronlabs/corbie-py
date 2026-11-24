@@ -8,6 +8,8 @@ from mxraven.errors import (
     FeedbackError,
     InvalidSignatureError,
     MxRavenError,
+    PayloadTooLargeError,
+    RawEmailError,
     SMTPConnectionError,
     SMTPError,
     SMTPProtocolError,
@@ -54,7 +56,10 @@ def test_connection_errors_are_mxraven_errors() -> None:
 
 def test_webhook_error_hierarchy() -> None:
     assert issubclass(InvalidSignatureError, WebhookError)
+    assert issubclass(PayloadTooLargeError, WebhookError)
     assert issubclass(WebhookError, MxRavenError)
+    assert issubclass(RawEmailError, MxRavenError)
+    assert not issubclass(RawEmailError, WebhookError)
 
 
 @pytest.mark.parametrize(

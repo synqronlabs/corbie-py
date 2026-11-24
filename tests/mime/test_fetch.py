@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING
 import pytest
 
 from mxraven._internal.http import HttpResponse
-from mxraven.errors import WebhookError
+from mxraven.errors import RawEmailError
 from mxraven.mime import fetch_and_parse_raw_email
-from mxraven.webhook import RawEmail
+from mxraven.notify import RawEmail
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -67,5 +67,5 @@ def test_downloads_verifies_and_parses() -> None:
 
 
 def test_propagates_digest_failures() -> None:
-    with pytest.raises(WebhookError, match="SHA-256"):
+    with pytest.raises(RawEmailError, match="SHA-256"):
         fetch_and_parse_raw_email(raw(sha256_hex="0" * 64), transport=FakeTransport())

@@ -3,11 +3,12 @@
 A Python SDK for the mxRaven **mail-facing** runtime surfaces:
 
 - **SMTP submission** — the root package (`mxraven`).
-- **Webhook verification and decoding** — `mxraven.webhook`.
+- **Signed endpoint request verification** — `mxraven.webhook`.
 - **Inbound MIME parsing** — `mxraven.mime` and `mxraven.aio.mime`.
 - **Recipient feedback and RFC 8058 one-click unsubscribe** — `mxraven.feedback`.
 - **Client notification events over NATS JetStream** — `mxraven.notify` and
-  `mxraven.aio.notify`.
+  `mxraven.aio.notify`, including routing-script decisions and sampled MTA fault
+  events.
 
 It is the Python counterpart of the Go SDK at
 [`github.com/synqronlabs/mxraven-go/mail`](https://github.com/synqronlabs/mxraven-go/tree/main/mail)
@@ -15,7 +16,8 @@ and the TypeScript SDK
 [`@mxraven/mail`](https://github.com/synqronlabs/mxraven-js), and exposes the
 same capabilities behind an idiomatic Python API.
 
-> **Status:** early development. The public API is not yet stable.
+> **Status:** stable. The public API follows Semantic Versioning; breaking
+> changes require a new major release.
 
 Control-plane administration — tenants, domains, suppression lists,
 deliverability reporting, mail analytics — is **out of scope**. It lives in the
@@ -101,35 +103,48 @@ except SMTPError as error:
         ...  # 5xx: do not retry the same message.
 ```
 
-## Webhooks
+## Signed endpoint requests
 
-Verification and decoding use the webhook signing secret, not the submission API
-key.
+A listener's routing script can call a tenant endpoint with `mx.http`. mxRaven
+signs each call with the endpoint's signing secret, not the submission API key.
+Verification stops at the signature because the script decides the request
+body; parse the payload your endpoint defines.
 
 ```python
-from mxraven.webhook import Verifier, event_type
+import json
+import os
 
-verifier = Verifier(secret=os.environ["MXRAVEN_WEBHOOK_SECRET"])
-event = verifier.verify_and_decode(request)  # any adapter or raw primitives
+from mxraven.webhook import HEADER_LISTENER, Verifier, WebhookRequest
 
-if event.type is event_type.inbound_email:
-    raw = event.inbound_email.raw_email.fetch()
+verifier = Verifier(secret=os.environ["MXRAVEN_ENDPOINT_SECRET"])
+request = WebhookRequest.create(method, url, headers, body)  # any adapter
+verifier.verify(request)
+
+payload = json.loads(request.body)
+caller = request.header(HEADER_LISTENER)  # unsigned context, not authorization
 ```
 
 The signature is HMAC-SHA256 over a canonical request string and is sent in the
-`X-MxRaven-*` headers. The signing secret is used as literal key bytes; do not
-base64-decode it.
+`X-MxRaven-*` headers. `X-MxRaven-Listener` and `X-MxRaven-Revision` identify
+the script call but are not part of the signature. The signing secret is used
+as literal key bytes; do not base64-decode it.
+
+An endpoint configured with a stored credential is called with that credential
+header instead of mxRaven's signature. Those calls carry no `X-MxRaven-*`
+headers, so `Verifier` does not apply; authenticate the credential your endpoint
+expects.
 
 ## Parsing inbound email
 
-Turn the raw message behind an inbound-email payload into headers, addresses,
-bodies, and decoded attachments.
+An accepted notification carries raw-message access for an MTA listener. Turn
+those bytes into headers, addresses, bodies, and decoded attachments.
 
 ```python
 from mxraven.mime import fetch_and_parse_raw_email
 
-email = fetch_and_parse_raw_email(event.inbound_email.raw_email)
-print(email.subject, len(email.attachments))
+if event.accepted is not None and event.accepted.raw_email.access_token:
+    email = fetch_and_parse_raw_email(event.accepted.raw_email)
+    print(email.subject, len(email.attachments))
 ```
 
 `parse_email(raw_bytes)` parses bytes you already hold. The asyncio counterpart
@@ -157,10 +172,13 @@ feedback.learn_spam(raw_message_bytes)
 ## Notifications
 
 Consume the durable mail events a listener publishes over NATS JetStream. This
-needs the `notify` extra and the same API key as SMTP submission.
+needs the `notify` extra and the same API key as SMTP submission. An accepted
+event carries the listener's routing-script decision, including staged effects,
+skips, script log lines, and any fault. A sampled MTA fault event explains a
+script fault that deferred the transaction.
 
 ```python
-from mxraven.notify import NotificationClient, NotificationKind
+from mxraven.notify import NotificationClient
 
 with NotificationClient.connect(
     url="wss://nats.mxraven.com",
@@ -169,8 +187,13 @@ with NotificationClient.connect(
     listener=listener_id,
 ) as client:
     for delivery in client.events():
-        if delivery.event.kind is NotificationKind.ACCEPTED:
-            handle(delivery.event.accepted)
+        event = delivery.event
+        if event.accepted is not None:
+            print(event.accepted.routing_decision.terminal_action)
+        elif event.attempt is not None:
+            print(event.attempt.channel, event.attempt.status)
+        elif event.fault is not None:
+            print(event.fault.fault.reason, event.fault.suppressed_faults)
         delivery.ack()
 ```
 

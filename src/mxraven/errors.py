@@ -22,6 +22,8 @@ __all__ = [
     "MimePartsError",
     "MxRavenError",
     "NotificationError",
+    "PayloadTooLargeError",
+    "RawEmailError",
     "SMTPCapabilityError",
     "SMTPConnectionError",
     "SMTPError",
@@ -118,11 +120,29 @@ class SMTPTransactionError(MxRavenError):
 
 
 class WebhookError(MxRavenError):
-    """Base class for webhook verification and decoding failures."""
+    """Base class for signed endpoint request verification failures."""
 
 
 class InvalidSignatureError(WebhookError):
-    """A webhook request's HMAC signature did not match."""
+    """A signed endpoint request's HMAC signature did not match."""
+
+
+class PayloadTooLargeError(WebhookError):
+    """A signed endpoint request body exceeded the configured limit.
+
+    An adapter should report this as HTTP ``413``. The limit is configured with
+    ``Verifier.max_body_bytes`` and defaults to 1 MiB.
+    """
+
+
+class RawEmailError(MxRavenError):
+    """A raw message could not be downloaded or failed verification.
+
+    The accepted notification exposes a short-lived URL and token for an MTA
+    listener's raw message. A failed request, a size mismatch, or a SHA-256
+    mismatch raises this error. The access token is a secret and must not be
+    logged.
+    """
 
 
 class FeedbackError(MxRavenError):

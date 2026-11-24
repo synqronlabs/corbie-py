@@ -10,8 +10,8 @@ import pytest
 
 from mxraven._internal.http import HttpResponse
 from mxraven.aio.mime import fetch_and_parse_raw_email, parse_email
-from mxraven.errors import WebhookError
-from mxraven.webhook import RawEmail
+from mxraven.errors import RawEmailError
+from mxraven.notify import RawEmail
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -62,7 +62,7 @@ def test_async_fetch_and_parse() -> None:
 
 def test_async_fetch_propagates_digest_failures() -> None:
     async def scenario() -> None:
-        with pytest.raises(WebhookError, match="SHA-256"):
+        with pytest.raises(RawEmailError, match="SHA-256"):
             await fetch_and_parse_raw_email(
                 raw(sha256_hex="0" * 64), transport=AsyncFakeTransport()
             )

@@ -2,24 +2,26 @@
 
 The official Python SDK for the mxRaven **mail-facing** runtime surfaces.
 
-It covers three integration points:
+It covers these integration points:
 
 - **SMTP submission** (`mxraven`) — submit mail through the mxRaven submission
   service.
-- **Webhooks** (`mxraven.webhook`) — verify and decode `DELIVER_WEBHOOK` and
-  `NOTIFY_WEBHOOK` deliveries.
-- **MIME parsing** (`mxraven.mime`) — turn the raw message behind an
-  inbound-email payload into headers, bodies, and decoded attachments.
+- **Signed endpoint requests** (`mxraven.webhook`) — verify the signatures on
+  `mx.http` calls made by a listener's routing script.
+- **MIME parsing** (`mxraven.mime`) — turn the raw message behind an accepted
+  notification into headers, bodies, and decoded attachments.
 - **Feedback** (`mxraven.feedback`) — train the spam filter and perform RFC 8058
   one-click unsubscribes.
-- **Notifications** (`mxraven.notify`) — consume a listener's accepted-message
-  and delivery-attempt events over NATS JetStream.
+- **Notifications** (`mxraven.notify`) — consume a listener's accepted-message,
+  delivery-attempt, and sampled routing-fault events over NATS JetStream,
+  including routing-script decisions.
 
 Control-plane administration is out of scope and lives in the separate
 control-plane SDK.
 
-!!! note "Early development"
-    The public API is not yet stable. Pin the version you depend on.
+!!! note "Stable API"
+    The public API follows Semantic Versioning. Breaking changes require a new
+    major release.
 
 ## Install
 
@@ -29,6 +31,7 @@ uv add mxraven
 pip install mxraven
 ```
 
-See [SMTP submission](submission.md), [Webhooks](webhooks.md),
-[Feedback](feedback.md), and [Notifications](notifications.md) for usage, or the
+See [SMTP submission](submission.md), [Signed endpoint requests](webhooks.md),
+[MIME parsing](mime.md), [Feedback](feedback.md), and
+[Notifications](notifications.md) for usage, or the
 [API reference](reference/index.md) for the complete surface.

@@ -1,4 +1,4 @@
-"""Notification payload tests, ported from mxraven-go and mxraven-js."""
+"""Notification payload tests, ported from mxraven-js notify/decode.test.ts."""
 
 from __future__ import annotations
 
@@ -7,25 +7,54 @@ import json
 import pytest
 
 from mxraven.errors import DecodeError
-from mxraven.notify import AttemptChannel, NotificationKind
+from mxraven.notify import (
+    AttemptChannel,
+    NotificationKind,
+    RoutingIntentKind,
+    StatusOutcome,
+    TerminalAction,
+)
 from mxraven.notify.event import decode_notification
-from mxraven.webhook import StatusOutcome
 
 ACCEPTED = "tenant.tenant-1.listener.listener-1.events.accepted"
 ATTEMPT = "tenant.tenant-1.listener.listener-1.events.attempt"
+FAULT = "tenant.tenant-1.listener.listener-1.events.fault"
 
 ACCEPTED_BODY = json.dumps(
     {
-        "event_type": "inbound_email",
         "task_id": "task-1",
         "tenant_id": "tenant-1",
         "listener_id": "listener-1",
+        "message_ref": "message-ref-1",
         "attempt": 1,
         "accepted_at_utc": 1700000000,
         "occurred_at_utc": 1700000001,
         "routing_decision": {
-            "terminal_action": "TERMINAL_ACTION_TYPE_DELIVER_WEBHOOK",
+            "terminal_action": "TERMINAL_ACTION_TYPE_DELIVER",
             "used_listener_default": False,
+            "script_revision_id": "rev-1",
+            "script_revision": 3,
+            "intents": [
+                {"kind": "header.set", "header": "X-Seen", "value": "1"},
+                {"kind": "header.remove", "header": "X-Originating-IP"},
+            ],
+            "skipped": [
+                {
+                    "intent": {"kind": "forward.smtp", "ref": "unverified"},
+                    "reason": "destination is not verified",
+                }
+            ],
+            "log": ["hello from the script"],
+            "http_calls": [
+                {
+                    "endpoint": "risk-check",
+                    "status": 200,
+                    "duration_ms": 12,
+                    "request_bytes": 30,
+                    "response_bytes": 10,
+                    "cached": True,
+                }
+            ],
         },
         "verdicts": {
             "action": "accept",
@@ -78,7 +107,6 @@ SMTP_ATTEMPT_BODY = json.dumps(
 
 S3_ATTEMPT_BODY = json.dumps(
     {
-        "event_type": "s3_egress_status",
         "channel": "s3",
         "task_id": "task-1",
         "tenant_id": "tenant-1",
@@ -97,38 +125,311 @@ S3_ATTEMPT_BODY = json.dumps(
     }
 ).encode()
 
-WEBHOOK_ATTEMPT_BODY = json.dumps(
+FAULT_BODY = json.dumps(
     {
-        "event_type": "webhook_egress_status",
-        "channel": "webhook",
-        "task_id": "task-1",
         "tenant_id": "tenant-1",
         "listener_id": "listener-1",
         "message_ref": "message-ref-1",
-        "correlation_id": "accepted-1",
-        "status": "invalid",
-        "attempt": 1,
-        "status_code": 500,
-        "message": "boom",
-        "retry_after_ms": 1000,
         "occurred_at_utc": 1700000001,
-        "target_url_host": "hooks.example.com",
-        "webhook_ref": "hook-1",
-        "signing_key_kid": "kid-1",
-        "raw_token_ttl_seconds": 90000,
+        "script_revision_id": "revision-3",
+        "script_revision": 3,
+        "mail_from": "sender@example.com",
+        "recipient": "rcpt@example.com",
+        "smtp_response": "451 4.3.0 try again",
+        "fault": {"reason": "runtime_error", "message": "boom", "line": 4},
+        "log": ["start"],
+        "http_calls": [
+            {
+                "endpoint": "risk",
+                "status": 200,
+                "duration_ms": 12,
+                "request_bytes": 64,
+                "response_bytes": 8,
+                "cached": True,
+            }
+        ],
+        "suppressed_faults": 7,
     }
 ).encode()
 
 
-def test_decodes_accepted_as_the_webhook_payload() -> None:
+def test_decodes_and_maps_an_accepted_event() -> None:
     event = decode_notification(ACCEPTED, ACCEPTED_BODY)
     assert event.kind is NotificationKind.ACCEPTED
     assert event.attempt is None
-    assert event.accepted is not None
-    assert event.accepted.task_id == "task-1"
-    assert event.accepted.raw_email.access_token == "secret-token"
-    assert event.accepted.verdicts is not None
-    assert event.accepted.verdicts.is_skipped is True
+    accepted = event.accepted
+    assert accepted is not None
+    assert accepted.task_id == "task-1"
+    assert accepted.tenant_id == "tenant-1"
+    assert accepted.listener_id == "listener-1"
+    assert accepted.message_ref == "message-ref-1"
+    assert accepted.attempt == 1
+    assert accepted.accepted_at_utc == 1700000000
+    assert accepted.occurred_at_utc == 1700000001
+    assert accepted.raw_email.access_token == "secret-token"
+    assert accepted.verdicts is not None
+    assert accepted.verdicts.is_skipped is True
+    assert accepted.envelope.mail_from == "sender@example.com"
+    assert accepted.envelope.rcpt_to == ("rcpt@example.com",)
+    assert accepted.message.subject == "hi"
+    assert accepted.headers[0].name == "Subject"
+
+    decision = accepted.routing_decision
+    assert decision.terminal_action == TerminalAction.DELIVER
+    assert decision.used_listener_default is False
+    assert decision.script_revision_id == "rev-1"
+    assert decision.script_revision == 3
+    assert decision.intents[0].kind == RoutingIntentKind.HEADER_SET
+    assert decision.intents[0].header == "X-Seen"
+    assert decision.intents[1].kind == RoutingIntentKind.HEADER_REMOVE
+    assert decision.skipped[0].intent.kind == RoutingIntentKind.FORWARD_SMTP
+    assert decision.skipped[0].reason == "destination is not verified"
+    assert decision.log == ("hello from the script",)
+    assert decision.fault is None
+    assert decision.http_calls[0].endpoint == "risk-check"
+    assert decision.http_calls[0].duration_ms == 12
+    assert decision.http_calls[0].cached is True
+
+
+def test_defaults_the_routing_arrays_and_drops_a_zero_revision() -> None:
+    body = json.dumps(
+        {
+            "task_id": "task-1",
+            "tenant_id": "tenant-1",
+            "listener_id": "listener-1",
+            "attempt": 1,
+            "accepted_at_utc": 1700000000,
+            "occurred_at_utc": 1700000001,
+            "routing_decision": {
+                "terminal_action": "TERMINAL_ACTION_TYPE_DELIVER",
+                "used_listener_default": True,
+                "script_revision": 0,
+                "log": [],
+            },
+            "envelope": {"mail_from": "sender@example.com", "rcpt_to": []},
+            "raw_email": {
+                "url": "",
+                "token_type": "",
+                "access_token": "",
+                "expires_at_utc": 0,
+                "size_bytes": 0,
+                "sha256_hex": "",
+            },
+        }
+    ).encode()
+
+    event = decode_notification("x.events.accepted", body)
+    accepted = event.accepted
+    assert accepted is not None
+    decision = accepted.routing_decision
+    assert decision.terminal_action == TerminalAction.DELIVER
+    assert decision.used_listener_default is True
+    assert decision.script_revision_id == ""
+    assert decision.script_revision == 0
+    assert decision.intents == ()
+    assert decision.skipped == ()
+    assert decision.log == ()
+    assert decision.fault is None
+    assert decision.http_calls == ()
+    assert accepted.message == accepted.message.__class__()
+    assert accepted.headers == ()
+    assert accepted.raw_email.access_token == ""
+
+
+def test_decodes_a_routing_fault() -> None:
+    body = json.dumps(
+        {
+            "task_id": "task-1",
+            "tenant_id": "tenant-1",
+            "listener_id": "listener-1",
+            "attempt": 1,
+            "accepted_at_utc": 1700000000,
+            "occurred_at_utc": 1700000001,
+            "routing_decision": {
+                "terminal_action": "TERMINAL_ACTION_TYPE_DROP",
+                "used_listener_default": True,
+                "intents": [],
+                "log": ["script fault at line 4"],
+                "fault": {
+                    "reason": "quarantined",
+                    "message": "too many faults",
+                    "line": 4,
+                },
+            },
+            "envelope": {"mail_from": "", "rcpt_to": ["rcpt@example.com"]},
+            "raw_email": {"url": "", "access_token": ""},
+        }
+    ).encode()
+
+    event = decode_notification("x.events.accepted", body)
+    accepted = event.accepted
+    assert accepted is not None
+    assert accepted.envelope.mail_from == ""
+    assert accepted.routing_decision.fault is not None
+    assert accepted.routing_decision.fault.reason == "quarantined"
+    assert accepted.routing_decision.fault.message == "too many faults"
+    assert accepted.routing_decision.fault.line == 4
+
+
+def test_requires_an_envelope_sender_field() -> None:
+    body = json.dumps(
+        {
+            "task_id": "task-1",
+            "tenant_id": "tenant-1",
+            "listener_id": "listener-1",
+            "attempt": 1,
+            "accepted_at_utc": 1700000000,
+            "occurred_at_utc": 1700000001,
+            "routing_decision": {
+                "terminal_action": "TERMINAL_ACTION_TYPE_DELIVER",
+                "used_listener_default": False,
+                "intents": [],
+                "log": [],
+            },
+            "envelope": {"rcpt_to": []},
+            "raw_email": {"url": "", "access_token": ""},
+        }
+    ).encode()
+    with pytest.raises(DecodeError, match="mail_from"):
+        decode_notification("x.events.accepted", body)
+
+
+def test_decodes_a_sampled_fault_event() -> None:
+    event = decode_notification(FAULT, FAULT_BODY)
+    assert event.kind is NotificationKind.FAULT
+    assert event.accepted is None
+    assert event.attempt is None
+    fault = event.fault
+    assert fault is not None
+    assert fault.tenant_id == "tenant-1"
+    assert fault.listener_id == "listener-1"
+    assert fault.message_ref == "message-ref-1"
+    assert fault.occurred_at_utc == 1700000001
+    assert fault.script_revision_id == "revision-3"
+    assert fault.script_revision == 3
+    assert fault.mail_from == "sender@example.com"
+    assert fault.recipient == "rcpt@example.com"
+    assert fault.smtp_response == "451 4.3.0 try again"
+    assert fault.fault.reason == "runtime_error"
+    assert fault.fault.message == "boom"
+    assert fault.fault.line == 4
+    assert fault.log == ("start",)
+    assert fault.http_calls[0].endpoint == "risk"
+    assert fault.http_calls[0].cached is True
+    assert fault.suppressed_faults == 7
+
+
+def test_decodes_fault_without_optional_http_calls() -> None:
+    body = json.dumps(
+        {
+            "tenant_id": "tenant-1",
+            "listener_id": "listener-1",
+            "message_ref": "message-ref-1",
+            "occurred_at_utc": 1700000001,
+            "script_revision_id": "revision-3",
+            "script_revision": 3,
+            "mail_from": "",
+            "recipient": "rcpt@example.com",
+            "smtp_response": "451 4.3.0 try again",
+            "fault": {"reason": "quarantined", "message": "held"},
+            "log": [],
+            "suppressed_faults": 0,
+        }
+    ).encode()
+    event = decode_notification("x.fault", body)
+    assert event.fault is not None
+    assert event.fault.http_calls == ()
+    assert event.fault.mail_from == ""
+
+
+@pytest.mark.parametrize(
+    ("subject", "body"),
+    [
+        (
+            "x.accepted",
+            json.dumps(
+                {
+                    "task_id": "task-1",
+                    "tenant_id": "tenant-1",
+                    "listener_id": "listener-1",
+                    "attempt": 1,
+                    "accepted_at_utc": 1,
+                    "occurred_at_utc": 2,
+                    "envelope": {"mail_from": ""},
+                }
+            ).encode(),
+        ),
+        (
+            "x.accepted",
+            json.dumps(
+                {
+                    "task_id": "task-1",
+                    "tenant_id": "tenant-1",
+                    "listener_id": "listener-1",
+                    "attempt": 1,
+                    "accepted_at_utc": 1,
+                    "occurred_at_utc": 2,
+                    "routing_decision": {"used_listener_default": False},
+                    "envelope": {"mail_from": ""},
+                }
+            ).encode(),
+        ),
+        (
+            "x.attempt",
+            json.dumps(
+                {
+                    "task_id": "task-1",
+                    "tenant_id": "tenant-1",
+                    "listener_id": "listener-1",
+                    "status": "delivered",
+                    "attempt": 1,
+                    "occurred_at_utc": 2,
+                }
+            ).encode(),
+        ),
+        (
+            "x.attempt",
+            json.dumps(
+                {
+                    "channel": "smtp",
+                    "task_id": "task-1",
+                    "tenant_id": "tenant-1",
+                    "listener_id": "listener-1",
+                    "attempt": 1,
+                    "occurred_at_utc": 2,
+                }
+            ).encode(),
+        ),
+        (
+            "x.fault",
+            json.dumps(
+                {
+                    "tenant_id": "tenant-1",
+                    "listener_id": "listener-1",
+                    "message_ref": "ref",
+                    "occurred_at_utc": 2,
+                    "script_revision_id": "rev",
+                    "script_revision": 1,
+                    "mail_from": "",
+                    "recipient": "r@example.com",
+                    "smtp_response": "451",
+                    "log": [],
+                    "suppressed_faults": 0,
+                }
+            ).encode(),
+        ),
+    ],
+)
+def test_rejects_missing_required_fields(subject: str, body: bytes) -> None:
+    with pytest.raises(DecodeError):
+        decode_notification(subject, body)
+
+
+def test_rejects_a_non_positive_attempt() -> None:
+    body = json.loads(SMTP_ATTEMPT_BODY)
+    body["attempt"] = 0
+    with pytest.raises(DecodeError, match="positive"):
+        decode_notification(ATTEMPT, json.dumps(body).encode())
 
 
 @pytest.mark.parametrize(
@@ -136,7 +437,6 @@ def test_decodes_accepted_as_the_webhook_payload() -> None:
     [
         (SMTP_ATTEMPT_BODY, AttemptChannel.SMTP, StatusOutcome.DEFERRED),
         (S3_ATTEMPT_BODY, AttemptChannel.S3, StatusOutcome.DELIVERED),
-        (WEBHOOK_ATTEMPT_BODY, AttemptChannel.WEBHOOK, StatusOutcome.INVALID),
     ],
 )
 def test_decodes_attempt_channels(
@@ -177,26 +477,41 @@ def test_maps_every_smtp_attempt_field() -> None:
     assert attempt.correlation_task_id == "corr-1"
 
 
-def test_maps_every_webhook_attempt_field() -> None:
-    event = decode_notification(ATTEMPT, WEBHOOK_ATTEMPT_BODY)
+def test_maps_every_s3_attempt_field() -> None:
+    event = decode_notification(ATTEMPT, S3_ATTEMPT_BODY)
     assert event.attempt is not None
     attempt = event.attempt
-    assert attempt.event_type == "webhook_egress_status"
-    assert attempt.channel == "webhook"
-    assert attempt.status == "invalid"
-    assert attempt.status_code == 500
-    assert attempt.message == "boom"
-    assert attempt.retry_after_ms == 1000
-    assert attempt.target_url_host == "hooks.example.com"
-    assert attempt.webhook_ref == "hook-1"
-    assert attempt.signing_key_kid == "kid-1"
-    assert attempt.raw_token_ttl_seconds == 90000
+    assert attempt.channel == "s3"
+    assert attempt.status == "delivered"
+    assert attempt.storage_ref == "storage-1"
+    assert attempt.bucket_name == "bucket"
+    assert attempt.object_key == "inbound/a.eml"
+    assert attempt.endpoint_host == "s3.example.com"
+    assert attempt.status_code == 200
 
 
-@pytest.mark.parametrize("subject", ["", "tenant.tenant-1.listener.listener-1.events.unknown"])
-@pytest.mark.parametrize("body", [ACCEPTED_BODY, S3_ATTEMPT_BODY])
-def test_falls_back_to_the_body_shape(subject: str, body: bytes) -> None:
+@pytest.mark.parametrize("subject", ["", "unknown"])
+@pytest.mark.parametrize(
+    ("name", "body"),
+    [("accepted", ACCEPTED_BODY), ("attempt", S3_ATTEMPT_BODY), ("fault", FAULT_BODY)],
+)
+def test_falls_back_to_the_body_shape(subject: str, name: str, body: bytes) -> None:
+    del name
     assert decode_notification(subject, body) is not None
+
+
+@pytest.mark.parametrize(
+    ("name", "body", "legacy_type"),
+    [
+        ("accepted", ACCEPTED_BODY, "inbound_email"),
+        ("attempt", S3_ATTEMPT_BODY, "s3_egress_status"),
+    ],
+)
+def test_ignores_the_removed_event_type(name: str, body: bytes, legacy_type: str) -> None:
+    parsed = json.loads(body)
+    parsed["event_type"] = legacy_type
+    event = decode_notification(f"tenant.t.listener.l.events.{name}", json.dumps(parsed).encode())
+    assert event.kind.value == name
 
 
 def test_reports_invalid_json_with_the_subject() -> None:
@@ -226,6 +541,29 @@ def test_reports_a_field_with_the_wrong_type() -> None:
         decode_notification(ATTEMPT, body)
 
 
+def test_reports_a_malformed_routing_intent() -> None:
+    body = json.dumps(
+        {
+            "task_id": "task-1",
+            "tenant_id": "tenant-1",
+            "listener_id": "listener-1",
+            "attempt": 1,
+            "accepted_at_utc": 1700000000,
+            "occurred_at_utc": 1700000001,
+            "routing_decision": {
+                "terminal_action": "TERMINAL_ACTION_TYPE_DELIVER",
+                "used_listener_default": False,
+                "intents": [{"kind": 42}],
+                "log": [],
+            },
+            "envelope": {"mail_from": "", "rcpt_to": []},
+            "raw_email": {"url": "", "access_token": ""},
+        }
+    ).encode()
+    with pytest.raises(DecodeError):
+        decode_notification("x.events.accepted", body)
+
+
 @pytest.mark.parametrize(
     ("subject", "kind"),
     [
@@ -236,17 +574,3 @@ def test_reports_a_field_with_the_wrong_type() -> None:
 def test_subject_kind_dispatch(subject: str, kind: NotificationKind) -> None:
     body = ACCEPTED_BODY if kind is NotificationKind.ACCEPTED else SMTP_ATTEMPT_BODY
     assert decode_notification(subject, body).kind is kind
-
-
-def test_decodes_accepted_without_event_type() -> None:
-    payload = json.loads(ACCEPTED_BODY)
-    del payload["event_type"]
-    event = decode_notification(ACCEPTED, json.dumps(payload).encode())
-    assert event.kind is NotificationKind.ACCEPTED
-    assert event.accepted is not None
-    assert event.accepted.task_id == "task-1"
-
-
-def test_decodes_attempt_without_subject() -> None:
-    event = decode_notification("noseparator", S3_ATTEMPT_BODY)
-    assert event.kind is NotificationKind.ATTEMPT

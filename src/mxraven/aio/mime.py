@@ -1,4 +1,4 @@
-"""Asynchronous inbound email parsing for mxRaven deliveries.
+"""Asynchronous inbound email parsing for mxRaven accepted messages.
 
 The asyncio counterpart of :mod:`mxraven.mime`. :func:`parse_email` is pure and
 shared with the synchronous surface; :func:`fetch_and_parse_raw_email`
@@ -20,7 +20,7 @@ from mxraven.mime.parse import (
 
 if TYPE_CHECKING:
     from mxraven._internal.http import AsyncTransport
-    from mxraven.webhook.payload import RawEmail
+    from mxraven.notify.accepted import RawEmail
 
 __all__ = [
     "MimeError",
@@ -43,14 +43,14 @@ async def fetch_and_parse_raw_email(
     timeout: float = _DEFAULT_FETCH_TIMEOUT,
     transport: AsyncTransport | None = None,
 ) -> ParsedEmail:
-    """Download and parse an inbound-email payload's raw message.
+    """Download and parse an accepted notification's raw message.
 
     The asynchronous counterpart of
     :func:`mxraven.mime.fetch_and_parse_raw_email`; the download verifies the
     declared size and SHA-256 digest.
 
     Args:
-        raw: The ``raw_email`` object from an inbound-email payload.
+        raw: The ``raw_email`` object from an accepted notification.
         timeout: The request timeout in seconds.
         transport: An optional asynchronous transport to use instead of the
             default.
@@ -59,7 +59,7 @@ async def fetch_and_parse_raw_email(
         The parsed message. Attachment content is a fresh copy.
 
     Raises:
-        WebhookError: The download failed or the size or digest did not match.
+        RawEmailError: The download failed or the size or digest did not match.
         MimeNestingError: The message nests deeper than the parser allows.
         MimePartsError: The message has more MIME entities than the parser
             allows.

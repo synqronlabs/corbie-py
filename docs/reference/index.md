@@ -11,7 +11,7 @@ The reference is generated from the source with
 
 ::: mxraven.aio
 
-## Webhooks
+## Signed endpoint requests
 
 ::: mxraven.webhook
 

@@ -1,4 +1,10 @@
-"""mxRaven webhook signature verification."""
+"""mxRaven signed endpoint request verification.
+
+Routing scripts call tenant-registered endpoints with ``mx.http``, and mxRaven
+signs each call with the endpoint's key. The signature scheme is the one
+mxRaven used for webhook deliveries. The script decides the request body, so
+verification stops at the signature: parse the body your endpoint defines.
+"""
 
 from __future__ import annotations
 
@@ -8,21 +14,29 @@ import time
 from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
-from mxraven.errors import InvalidSignatureError, WebhookError
-from mxraven.webhook.decode import decode
+from mxraven.errors import InvalidSignatureError, PayloadTooLargeError, WebhookError
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
 
-    from mxraven.webhook.payload import Event
     from mxraven.webhook.request import WebhookRequest
 
-__all__ = ["Verifier"]
+__all__ = [
+    "HEADER_LISTENER",
+    "HEADER_REVISION",
+    "HEADER_SIGNATURE",
+    "HEADER_SIGNATURE_KID",
+    "HEADER_TIMESTAMP",
+    "HEADER_WEBHOOK_ID",
+    "Verifier",
+]
 
 HEADER_WEBHOOK_ID = "x-mxraven-webhook-id"
 HEADER_TIMESTAMP = "x-mxraven-timestamp"
 HEADER_SIGNATURE = "x-mxraven-signature"
 HEADER_SIGNATURE_KID = "x-mxraven-signature-kid"
+HEADER_LISTENER = "x-mxraven-listener"
+HEADER_REVISION = "x-mxraven-revision"
 
 _DEFAULT_TOLERANCE = 300.0
 _DEFAULT_MAX_BODY = 1 << 20
@@ -31,15 +45,24 @@ _DIGITS = frozenset("0123456789")
 
 
 class Verifier:
-    """Verifies the signature of an mxRaven webhook request.
+    """Verifies the signature of a signed mxRaven endpoint request.
 
-    A verifier is safe for concurrent use once constructed. Configure it with a
-    signing secret, with per-key secrets for rotation, or both.
+    A verifier is safe for concurrent use once constructed. Configure it with
+    a signing secret, with per-key secrets for rotation, or both.
+
+    The listener and revision headers identify the script call but are not part
+    of the signed canonical request. Treat them as context, not as an
+    authorization decision.
+
+    This verifies signed ``mx.http`` calls only. An endpoint configured with a
+    stored credential is called with that credential header instead and carries
+    no ``X-MxRaven-*`` headers; authenticate it yourself.
 
     Example:
         ```python
-        verifier = Verifier(secret=signing_secret)
-        event = verifier.verify_and_decode(request)
+        verifier = Verifier(secret=endpoint_secret)
+        verifier.verify(request)
+        payload = json.loads(request.body)
         ```
 
     Args:
@@ -95,31 +118,16 @@ class Verifier:
 
         Raises:
             InvalidSignatureError: The signature does not match.
-            WebhookError: A required header is missing, the timestamp is stale,
-                or the body exceeds the configured limit.
+            PayloadTooLargeError: The body exceeds the configured limit.
+            WebhookError: A required header is missing or the timestamp is
+                stale.
         """
         self._check(request)
-
-    def verify_and_decode(self, request: WebhookRequest) -> Event:
-        """Verify a request and decode its payload.
-
-        Args:
-            request: The inbound request.
-
-        Returns:
-            The decoded event.
-
-        Raises:
-            InvalidSignatureError: The signature does not match.
-            WebhookError: Verification or decoding failed.
-        """
-        self._check(request)
-        return decode(request.body)
 
     def _check(self, request: WebhookRequest) -> None:
         if len(request.body) > self._max_body_bytes:
             message = f"webhook: request body exceeds {self._max_body_bytes} bytes"
-            raise WebhookError(message)
+            raise PayloadTooLargeError(message)
         webhook_id = request.header(HEADER_WEBHOOK_ID).strip()
         if webhook_id == "":
             message = "webhook: missing webhook ID header"

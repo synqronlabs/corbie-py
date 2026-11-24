@@ -6,12 +6,14 @@
 surfaces:
 
 - **SMTP submission** — the root package (`mxraven`).
-- **Webhook verification and decoding** — `mxraven.webhook`.
-- **Inbound MIME parsing** — `mxraven.mime` and `mxraven.aio.mime`.
+- **Signed endpoint request verification** — `mxraven.webhook`.
+- **Inbound MIME parsing** — `mxraven.mime` and `mxraven.aio.mime`. Raw-message
+  access comes from an accepted notification.
 - **Recipient feedback and RFC 8058 one-click unsubscribe** — `mxraven.feedback`.
 - **Client notification events over NATS JetStream** — `mxraven.notify` and
-  `mxraven.aio.notify`. The transport is the optional `notify` extra; the rest
-  of the SDK stays dependency-free.
+  `mxraven.aio.notify`, including routing-script decisions and sampled MTA fault
+  events. The transport is the optional `notify` extra; the rest of the SDK
+  stays dependency-free.
 
 It is the Python counterpart of:
 
@@ -107,9 +109,10 @@ single Python version is enough locally; CI covers 3.11–3.14.
   `Buffer`-like union or `bytes | bytearray | memoryview`; return `bytes`.
 - Use `@dataclass(frozen=True, slots=True)` for value types (results, decoded
   payloads, options).
-- Use `enum.StrEnum` for closed wire values (`Disposition`, `EventType`,
-  `StatusOutcome`, `TerminalAction`). Adding members later is allowed; document
-  it.
+- Use `enum.StrEnum` for closed wire values (`AttemptChannel`,
+  `RoutingIntentKind`, `StatusOutcome`, `TerminalAction`). Adding members later
+  is allowed; document it. A value that is open on the wire is still preserved
+  as a raw string on the decoded payload.
 - Use lowercase built-in generics (`list[str]`, `dict[str, str]`) and `X | None`
   rather than `Optional`/`Union`.
 - Public functions and methods are always fully annotated, including `-> None`.
@@ -123,8 +126,8 @@ single Python version is enough locally; CI covers 3.11–3.14.
 - Do not use Hungarian prefixes (`IUser`, `TValue`).
 - Match the Go/JS SDK's public concept names where practical, converted to
   `snake_case`, so the SDKs stay recognizable: `Client`, `Message`, `Envelope`,
-  `Result`, `RecipientResult`, `SMTPError`, `Verifier`, `Event`,
-  `InboundEmail`, `DeliveryStatus`, `RawEmail`, `Disposition`.
+  `Result`, `RecipientResult`, `SMTPError`, `Verifier`, `AcceptedMessage`,
+  `AttemptEvent`, `FaultEvent`, `RoutingDecision`, `RawEmail`, `Disposition`.
 - Avoid `from_`-style workarounds except where a name collides with a Python
   keyword (`Message.from_`, since `from` is reserved). Document the reason.
 
@@ -205,7 +208,7 @@ Defaults and safety:
 - TLS uses `ssl.create_default_context()`, requires a valid certificate chain,
   sets `server_hostname` from the configured host, and enforces TLS 1.2+.
   Verification is never disabled. A caller may inject an `ssl.SSLContext`.
-- Never log credentials, the SMTP secret, or the webhook signing secret.
+- Never log credentials, the SMTP secret, or the endpoint signing secret.
 - Bound every read (greeting, replies, body) and keep a maximum response line
   length.
 
@@ -219,8 +222,10 @@ public API.
 - Use `SMTPError` (`code`, `enhanced_code`, `message`, `.permanent`,
   `.transient`) for rejected SMTP commands, `SMTPTransactionError` (carrying
   `.result`) when every recipient is rejected, `InvalidSignatureError` for a
-  failed webhook signature, and `FeedbackError` (`status_code`, `.retryable`)
-  for non-success feedback responses.
+  failed endpoint signature, `PayloadTooLargeError` for an oversized endpoint
+  request body, `RawEmailError` for a failed raw-message download or
+  verification, and `FeedbackError` (`status_code`, `.retryable`) for
+  non-success feedback responses.
 - Raise `ValueError` or `TypeError` for programmer errors such as invalid
   constructor arguments; reserve custom exceptions for conditions callers may
   need to handle.
@@ -295,7 +300,8 @@ def send(self, message: Message, *, timeout: float | None = None) -> Result:
 - **Port the relevant cases from the Go SDK and `raven` test suites** whenever
   behaviour mirrors them (`tmp/mxraven-go`, `tmp/raven`). Parity must be
   verified, not assumed, especially for:
-  - webhook signature canonicalization (share byte-exact test vectors),
+  - endpoint signature canonicalization (share byte-exact test vectors),
+  - notification accepted/attempt/fault decoding and routing decisions,
   - `message_ref` parsing,
   - enhanced status code parsing and error translation,
   - per-recipient acceptance and the all-rejected path,
@@ -318,13 +324,13 @@ def send(self, message: Message, *, timeout: float | None = None) -> Result:
 
 ## Security
 
-- Never log or embed secrets: the submission secret, the webhook signing secret,
-  and raw-email access tokens are all sensitive.
+- Never log or embed secrets: the submission secret, the endpoint signing
+  secret, and raw-email access tokens are all sensitive.
 - Compare signatures and tokens with a timing-safe comparison
   (`hmac.compare_digest`), never `==`.
-- Treat all external input (SMTP replies, HTTP responses, webhook bodies) as
-  untrusted and bound it before use (size limits, maximum line lengths, strict
-  JSON decoding).
+- Treat all external input (SMTP replies, HTTP responses, signed endpoint
+  bodies, notification bodies) as untrusted and bound it before use (size
+  limits, maximum line lengths, strict JSON decoding).
 - Keep TLS verification enabled by default with a sane minimum version. Never
   ship `ssl._create_unverified_context` or `CERT_NONE`.
 - Set explicit timeouts on every socket and HTTP request.

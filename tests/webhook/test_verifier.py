@@ -1,4 +1,4 @@
-"""Tests for webhook signature verification, ported from the Go SDK."""
+"""Tests for signed endpoint request verification, ported from mxraven-js."""
 
 from __future__ import annotations
 
@@ -9,8 +9,17 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from mxraven.errors import InvalidSignatureError, WebhookError
-from mxraven.webhook import EventType, Verifier, WebhookRequest
+from mxraven.errors import InvalidSignatureError, PayloadTooLargeError, WebhookError
+from mxraven.webhook import (
+    HEADER_LISTENER,
+    HEADER_REVISION,
+    HEADER_SIGNATURE,
+    HEADER_SIGNATURE_KID,
+    HEADER_TIMESTAMP,
+    HEADER_WEBHOOK_ID,
+    Verifier,
+    WebhookRequest,
+)
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -21,24 +30,7 @@ KID = "whk_test"
 URL = "https://hooks.example.com/mxraven?tenant=acme"
 WEBHOOK_ID = "task-123"
 
-INBOUND_BODY = (
-    "{\n"
-    '\t"event_type": "inbound_email",\n'
-    '\t"task_id": "task-123",\n'
-    '\t"tenant_id": "tenant-1",\n'
-    '\t"listener_id": "listener-1",\n'
-    '\t"attempt": 1,\n'
-    '\t"accepted_at_utc": 1789302600,\n'
-    '\t"occurred_at_utc": 1789302601,\n'
-    '\t"routing_decision": {"terminal_action": "TERMINAL_ACTION_TYPE_RELAY", '
-    '"used_listener_default": false},\n'
-    '\t"envelope": {"mail_from": "sender@example.net", "rcpt_to": ["support@example.com"]},\n'
-    '\t"message": {"subject": "Hello"},\n'
-    '\t"headers": [{"name": "From", "value": "sender@example.net"}],\n'
-    '\t"raw_email": {"url": "https://raw.example.com/messages/task-123.eml", '
-    '"token_type": "Bearer", "access_token": "token"}\n'
-    "}"
-)
+BODY = '{"from":"sender@example.net","verdict":"allow"}'
 
 
 def sign(secret: str, timestamp: str, body: str, *, method: str = "POST", url: str = URL) -> str:
@@ -61,7 +53,7 @@ def sign(secret: str, timestamp: str, body: str, *, method: str = "POST", url: s
 
 
 def make_request(
-    body: str = INBOUND_BODY,
+    body: str = BODY,
     *,
     timestamp: str = "1700000000",
     secret: str = SECRET,
@@ -85,38 +77,62 @@ def fixed_clock(value: float):
     return lambda: value
 
 
-def test_inbound_body_hash_matches_reference() -> None:
-    assert len(INBOUND_BODY.encode()) == 601
+def test_body_hash_matches_reference() -> None:
+    assert len(BODY.encode()) == 47
     assert (
-        hashlib.sha256(INBOUND_BODY.encode()).hexdigest()
-        == "bc19c3af7e20b2b0220947688a9b7bafab50f3287706fde8d1949c1a4d58adcf"
+        hashlib.sha256(BODY.encode()).hexdigest()
+        == "5664a43a2f3184c46309324111255567760e50db5ed6742271075abcc67c0d96"
     )
 
 
 @pytest.mark.parametrize(
     ("secret", "timestamp", "expected"),
     [
-        (SECRET, "1700000000", "0e5649769319ed903f0b35e94bea23b47565d08b9ba837b84a8e44c2a3712d5c"),
-        (SECRET, "1789302600", "071c5fa0dcc99f45efab28d1841860dfcd8a836dbe1ae6bd2c1e1ccc74d8b964"),
+        (SECRET, "1700000000", "cb70ae20d823d10da10cc9ecafed4224b5433ab68fb3ab44314ccbefc677ce06"),
+        (SECRET, "1789302600", "3102000a6c1ab22998c4e519b60f945cc0c33836b95f6207ed00b997fc7e911a"),
         (
             OTHER_SECRET,
             "1700000000",
-            "3cece8bde5e485e4b86889c88fe2365dce6bd5ca1ad97e5d416a55809a028a44",
+            "9356891083aa3288b6af8f839b611363e9b7b611e2863bad303d20666ff79c1d",
         ),
     ],
 )
 def test_signature_vectors(secret: str, timestamp: str, expected: str) -> None:
-    assert sign(secret, timestamp, INBOUND_BODY) == f"sha256={expected}"
+    assert sign(secret, timestamp, BODY) == f"sha256={expected}"
 
 
-def test_verify_and_decode() -> None:
-    verifier = Verifier(secret=SECRET, clock=fixed_clock(1700000000))
-    event = verifier.verify_and_decode(make_request())
-    assert event.type is EventType.INBOUND_EMAIL
-    assert event.inbound_email is not None
-    assert event.inbound_email.task_id == "task-123"
-    assert event.inbound_email.routing_decision is not None
-    assert event.inbound_email.routing_decision.terminal_action == "TERMINAL_ACTION_TYPE_RELAY"
+def test_verify_accepts_a_signed_request() -> None:
+    Verifier(secret=SECRET, clock=fixed_clock(1700000000)).verify(make_request())
+
+
+def test_exposes_the_listener_and_revision_header_names() -> None:
+    assert HEADER_WEBHOOK_ID == "x-mxraven-webhook-id"
+    assert HEADER_TIMESTAMP == "x-mxraven-timestamp"
+    assert HEADER_SIGNATURE == "x-mxraven-signature"
+    assert HEADER_SIGNATURE_KID == "x-mxraven-signature-kid"
+    assert HEADER_LISTENER == "x-mxraven-listener"
+    assert HEADER_REVISION == "x-mxraven-revision"
+
+
+def test_listener_and_revision_are_unsigned_context() -> None:
+    request = make_request()
+    changed = WebhookRequest.create(
+        request.method,
+        request.url,
+        {
+            **request.headers,
+            HEADER_LISTENER: "listener-other",
+            HEADER_REVISION: "9",
+        },
+        request.body,
+    )
+    Verifier(secret=SECRET, clock=fixed_clock(1700000000)).verify(changed)
+
+
+def test_rejects_oversized_body() -> None:
+    verifier = Verifier(secret=SECRET, max_body_bytes=16, clock=fixed_clock(1700000000))
+    with pytest.raises(PayloadTooLargeError):
+        verifier.verify(make_request())
 
 
 def test_rejects_tampered_body() -> None:

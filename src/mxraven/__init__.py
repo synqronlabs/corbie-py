@@ -1,7 +1,9 @@
 """The official Python SDK for the mxRaven mail runtime.
 
-The root package exposes SMTP submission. The webhook and feedback runtime
-surfaces live in :mod:`mxraven.webhook` and :mod:`mxraven.feedback`.
+The root package exposes SMTP submission. Signed endpoint verification,
+notification consumption, inbound MIME parsing, and feedback live in
+:mod:`mxraven.webhook`, :mod:`mxraven.notify`, :mod:`mxraven.mime`, and
+:mod:`mxraven.feedback`.
 
 Control-plane administration (tenants, domains, suppressions, analytics) is out
 of scope and is served by the separate mxRaven control-plane SDK.
@@ -21,6 +23,8 @@ from mxraven.errors import (
     MimePartsError,
     MxRavenError,
     NotificationError,
+    PayloadTooLargeError,
+    RawEmailError,
     SMTPCapabilityError,
     SMTPConnectionError,
     SMTPError,
@@ -56,6 +60,8 @@ __all__ = [
     "MimePartsError",
     "MxRavenError",
     "NotificationError",
+    "PayloadTooLargeError",
+    "RawEmailError",
     "RecipientResult",
     "Result",
     "SMTPCapabilityError",

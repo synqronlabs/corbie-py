@@ -24,7 +24,6 @@ SECRET = "api-key-secret"
 
 ACCEPTED_BODY = json.dumps(
     {
-        "event_type": "inbound_email",
         "task_id": "task-1",
         "tenant_id": "tenant-1",
         "listener_id": LISTENER,
@@ -32,7 +31,7 @@ ACCEPTED_BODY = json.dumps(
         "accepted_at_utc": 1700000000,
         "occurred_at_utc": 1700000001,
         "routing_decision": {
-            "terminal_action": "TERMINAL_ACTION_TYPE_DELIVER_WEBHOOK",
+            "terminal_action": "TERMINAL_ACTION_TYPE_DELIVER",
             "used_listener_default": False,
         },
         "envelope": {"mail_from": "sender@example.com", "rcpt_to": ["rcpt@example.com"]},
@@ -63,6 +62,23 @@ SMTP_ATTEMPT_BODY = json.dumps(
         "occurred_at_utc": 1700000001,
         "smtp_code": 451,
         "remote_response": "try later",
+    }
+).encode()
+
+FAULT_BODY = json.dumps(
+    {
+        "tenant_id": "tenant-1",
+        "listener_id": LISTENER,
+        "message_ref": "message-ref-1",
+        "occurred_at_utc": 1700000001,
+        "script_revision_id": "revision-3",
+        "script_revision": 3,
+        "mail_from": "sender@example.com",
+        "recipient": "rcpt@example.com",
+        "smtp_response": "451 4.3.0 try again",
+        "fault": {"reason": "runtime_error", "message": "boom", "line": 4},
+        "log": ["start"],
+        "suppressed_faults": 7,
     }
 ).encode()
 
@@ -126,6 +142,24 @@ def test_consume_acknowledges_and_stops() -> None:
 
         client.consume(handler)
         assert seen == [NotificationKind.ACCEPTED]
+        server.wait_for_ack("+ACK")
+
+
+def test_consume_decodes_a_fault_event() -> None:
+    with ThreadedFakeNatsServer() as server, connect(server) as client:
+        server.enqueue(event("fault", FAULT_BODY))
+        seen: list[NotificationKind] = []
+        reasons: list[str] = []
+
+        def handler(notification: NotificationEvent) -> NotificationResult:
+            seen.append(notification.kind)
+            assert notification.fault is not None
+            reasons.append(notification.fault.fault.reason)
+            return STOP_CONSUMING
+
+        client.consume(handler)
+        assert seen == [NotificationKind.FAULT]
+        assert reasons == ["runtime_error"]
         server.wait_for_ack("+ACK")
 
 
