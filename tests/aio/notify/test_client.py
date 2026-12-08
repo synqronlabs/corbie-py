@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from mxraven.aio.notify import NotificationClient
-from mxraven.errors import DecodeError, NotificationError
-from mxraven.notify import (
+from corbie.aio.notify import NotificationClient
+from corbie.errors import DecodeError, NotificationError
+from corbie.notify import (
     STOP_CONSUMING,
     AttemptChannel,
     NotificationEvent,
@@ -24,7 +24,7 @@ if TYPE_CHECKING:
     from collections.abc import AsyncIterator
 
 LISTENER = "listener-1"
-USERNAME = "mxr_tx_ab12cd34ef56"
+USERNAME = "crb_tx_ab12cd34ef56"
 SECRET = "api-key-secret"
 
 ACCEPTED_BODY = json.dumps(
@@ -109,7 +109,7 @@ def test_connect_authenticates_with_the_api_key() -> None:
             assert options is not None
             assert options["user"] == USERNAME
             assert options["pass"] == SECRET
-            assert options["name"] == "mxraven-notify"
+            assert options["name"] == "corbie-notify"
 
     asyncio.run(scenario())
 

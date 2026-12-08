@@ -2,9 +2,9 @@
 
 from __future__ import annotations
 
-import mxraven
+import corbie
 
 
 def test_version_is_a_non_empty_string() -> None:
-    assert isinstance(mxraven.__version__, str)
-    assert mxraven.__version__
+    assert isinstance(corbie.__version__, str)
+    assert corbie.__version__

@@ -3,17 +3,17 @@ requires = ["hatchling", "hatch-vcs"]
 build-backend = "hatchling.build"
 
 [project]
-name = "mxraven"
+name = "corbie"
 dynamic = ["version"]
-description = "Deprecated: renamed to the Corbie Python SDK (corbie)."
+description = "Python SDK for the Corbie mail runtime: SMTP submission, signed endpoint verification, notifications, MIME parsing, and recipient feedback."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]
 requires-python = ">=3.11"
 authors = [{ name = "SynqronLabs Private Limited" }]
-keywords = ["email", "feedback", "mail", "mxraven", "notifications", "sdk", "smtp", "webhook"]
+keywords = ["email", "feedback", "mail", "corbie", "notifications", "sdk", "smtp", "webhook"]
 classifiers = [
-    "Development Status :: 7 - Inactive",
+    "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Developers",
     "License :: OSI Approved :: Apache Software License",
     "Operating System :: OS Independent",
@@ -29,16 +29,16 @@ dependencies = []
 
 [project.optional-dependencies]
 # Client notification consumption over NATS JetStream. The core SDK stays
-# dependency-free; this extra is only needed by mxraven.notify and
-# mxraven.aio.notify.
+# dependency-free; this extra is only needed by corbie.notify and
+# corbie.aio.notify.
 notify = ["nats-py[aiohttp]>=2.9"]
 
 [project.urls]
-Homepage = "https://pypi.org/project/corbie/"
-Repository = "https://github.com/synqronlabs/mxraven-py"
-Issues = "https://github.com/synqronlabs/mxraven-py/issues"
-Changelog = "https://github.com/synqronlabs/mxraven-py/blob/main/CHANGELOG.md"
-Documentation = "https://synqronlabs.github.io/mxraven-py/"
+Homepage = "https://github.com/synqronlabs/corbie-py"
+Repository = "https://github.com/synqronlabs/corbie-py"
+Issues = "https://github.com/synqronlabs/corbie-py/issues"
+Changelog = "https://github.com/synqronlabs/corbie-py/blob/main/CHANGELOG.md"
+Documentation = "https://synqronlabs.github.io/corbie-py/"
 
 [tool.hatch.version]
 source = "vcs"
@@ -48,7 +48,7 @@ fallback_version = "0.1.0"
 local_scheme = "no-local-version"
 
 [tool.hatch.build.targets.wheel]
-packages = ["src/mxraven"]
+packages = ["src/corbie"]
 
 [tool.hatch.build.targets.sdist]
 include = [
@@ -131,7 +131,7 @@ ignore = [
 convention = "google"
 
 [tool.ruff.lint.isort]
-known-first-party = ["mxraven"]
+known-first-party = ["corbie"]
 
 [tool.ruff.lint.per-file-ignores]
 "tests/**" = [
@@ -187,7 +187,7 @@ log_cli_level = "INFO"
 
 [tool.coverage.run]
 branch = true
-source = ["mxraven"]
+source = ["corbie"]
 
 [tool.coverage.report]
 show_missing = true
@@ -200,12 +200,12 @@ exclude_lines = [
 ]
 
 [tool.towncrier]
-package = "mxraven"
+package = "corbie"
 package_dir = "src"
 filename = "CHANGELOG.md"
 directory = "changelog.d"
 title_format = "## {version} - {project_date}"
-issue_format = "[#{issue}](https://github.com/synqronlabs/mxraven-py/issues/{issue})"
+issue_format = "[#{issue}](https://github.com/synqronlabs/corbie-py/issues/{issue})"
 underlines = ["", "", ""]
 
 [[tool.towncrier.type]]

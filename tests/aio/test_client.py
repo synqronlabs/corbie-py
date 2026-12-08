@@ -10,8 +10,8 @@ import pytest
 if TYPE_CHECKING:
     from collections.abc import AsyncGenerator
 
-from mxraven import DeliveryBy, DeliveryByMode, Envelope, Message, SMTPTransactionError
-from mxraven.aio import Client
+from corbie import DeliveryBy, DeliveryByMode, Envelope, Message, SMTPTransactionError
+from corbie.aio import Client
 from tests.fake_smtp import FakeSMTPConfig, FakeSMTPServer, running_server
 
 

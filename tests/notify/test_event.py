@@ -1,4 +1,4 @@
-"""Notification payload tests, ported from mxraven-js notify/decode.test.ts."""
+"""Notification payload tests, ported from corbie-js notify/decode.test.ts."""
 
 from __future__ import annotations
 
@@ -6,15 +6,15 @@ import json
 
 import pytest
 
-from mxraven.errors import DecodeError
-from mxraven.notify import (
+from corbie.errors import DecodeError
+from corbie.notify import (
     AttemptChannel,
     NotificationKind,
     RoutingIntentKind,
     StatusOutcome,
     TerminalAction,
 )
-from mxraven.notify.event import decode_notification
+from corbie.notify.event import decode_notification
 
 ACCEPTED = "tenant.tenant-1.listener.listener-1.events.accepted"
 ATTEMPT = "tenant.tenant-1.listener.listener-1.events.attempt"

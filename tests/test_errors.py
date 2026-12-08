@@ -4,10 +4,10 @@ from __future__ import annotations
 
 import pytest
 
-from mxraven.errors import (
+from corbie.errors import (
+    CorbieError,
     FeedbackError,
     InvalidSignatureError,
-    MxRavenError,
     PayloadTooLargeError,
     RawEmailError,
     SMTPConnectionError,
@@ -45,20 +45,20 @@ def test_smtp_transaction_error_carries_result() -> None:
     marker = object()
     error = SMTPTransactionError("all recipients rejected", marker)  # type: ignore[arg-type]
     assert error.result is marker
-    assert isinstance(error, MxRavenError)
+    assert isinstance(error, CorbieError)
 
 
-def test_connection_errors_are_mxraven_errors() -> None:
-    assert issubclass(SMTPConnectionError, MxRavenError)
+def test_connection_errors_are_corbie_errors() -> None:
+    assert issubclass(SMTPConnectionError, CorbieError)
     assert issubclass(SMTPTimeoutError, SMTPConnectionError)
-    assert issubclass(SMTPProtocolError, MxRavenError)
+    assert issubclass(SMTPProtocolError, CorbieError)
 
 
 def test_webhook_error_hierarchy() -> None:
     assert issubclass(InvalidSignatureError, WebhookError)
     assert issubclass(PayloadTooLargeError, WebhookError)
-    assert issubclass(WebhookError, MxRavenError)
-    assert issubclass(RawEmailError, MxRavenError)
+    assert issubclass(WebhookError, CorbieError)
+    assert issubclass(RawEmailError, CorbieError)
     assert not issubclass(RawEmailError, WebhookError)
 
 

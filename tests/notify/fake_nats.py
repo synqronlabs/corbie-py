@@ -5,7 +5,7 @@ notification client uses: the INFO/CONNECT handshake, subscriptions,
 request-reply, one pre-created pull consumer, and message acknowledgement. It
 is intentionally not a general-purpose NATS server.
 
-Adapted from ``tmp/mxraven-js/src/notify/__fixtures__/fake-nats.ts``.
+Adapted from ``tmp/corbie-js/src/notify/__fixtures__/fake-nats.ts``.
 """
 
 from __future__ import annotations

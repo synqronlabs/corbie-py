@@ -43,6 +43,6 @@ docs-html/
 .env
 .env.*
 
-# Temporary reference checkouts (mxraven-go, mxraven-js, raven). Never imported
+# Temporary reference checkouts (corbie-go, corbie-js, raven). Never imported
 # from, depended on, or shipped.
 tmp/

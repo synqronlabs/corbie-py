@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from mxraven._internal.http import HttpResponse
-from mxraven.errors import FeedbackError
-from mxraven.feedback import AsyncClient, Client, Disposition, LearningResult
+from corbie._internal.http import HttpResponse
+from corbie.errors import FeedbackError
+from corbie.feedback import AsyncClient, Client, Disposition, LearningResult
 
 if TYPE_CHECKING:
     from collections.abc import Mapping
@@ -71,8 +71,8 @@ class FakeAsyncTransport:
 
 def make_client(transport: FakeTransport, **overrides: object) -> Client:
     options: dict[str, object] = {
-        "base_url": "https://feedback.mxraven.com",
-        "username": "mxr_tx_ab12cd34ef56",
+        "base_url": "https://api.corbie.sh",
+        "username": "crb_tx_ab12cd34ef56",
         "secret": "supersecret",
     }
     options.update(overrides)
@@ -84,9 +84,9 @@ def test_learn_spam() -> None:
     result = make_client(transport).learn_spam(RAW)
     method, url, headers, body = transport.requests[0]
     assert method == "POST"
-    assert url == "https://feedback.mxraven.com/v1/feedback/learn/spam"
+    assert url == "https://api.corbie.sh/v1/feedback/learn/spam"
     assert headers["Content-Type"] == "message/rfc822"
-    expected = base64.b64encode(b"mxr_tx_ab12cd34ef56:supersecret").decode()
+    expected = base64.b64encode(b"crb_tx_ab12cd34ef56:supersecret").decode()
     assert headers["Authorization"] == f"Basic {expected}"
     assert body == RAW
     assert result == LearningResult("learned", "spam", "t1", "l1", "rendered_eml_sha256")
@@ -131,7 +131,7 @@ def test_unsubscribe() -> None:
     make_client(transport).unsubscribe("header.payload.signature")
     method, url, headers, body = transport.requests[0]
     assert method == "POST"
-    assert url == "https://feedback.mxraven.com/v1/feedback/unsubscribe/header.payload.signature"
+    assert url == "https://api.corbie.sh/v1/feedback/unsubscribe/header.payload.signature"
     assert headers["Content-Type"] == "application/x-www-form-urlencoded"
     assert "Authorization" not in headers
     assert body == b"List-Unsubscribe=One-Click"
@@ -207,7 +207,7 @@ def test_async_learn_and_unsubscribe() -> None:
 
     async def run() -> None:
         client = AsyncClient(
-            "https://feedback.mxraven.com",
+            "https://api.corbie.sh",
             username="u",
             secret="s",
             transport=transport,

@@ -1,18 +1,18 @@
 # Notifications
 
-The notification stream is mxRaven's only push channel for mail events. It
+The notification stream is Corbie's only push channel for mail events. It
 publishes the durable events a listener produces over NATS JetStream, using the
 same API key as SMTP submission. Notifications are off by default; enable them
-for the listener with the mxRaven administrative API first, which creates the
+for the listener with the Corbie administrative API first, which creates the
 durable consumer the client reads from.
 
 This surface needs the optional `notify` extra, which installs the NATS
 transport:
 
 ```sh
-uv add "mxraven[notify]"
+uv add "corbie[notify]"
 # or
-pip install "mxraven[notify]"
+pip install "corbie[notify]"
 ```
 
 The rest of the SDK stays dependency-free.
@@ -27,21 +27,21 @@ The removed `event_type` field is not required; events that still carry it
 during the stream's retention window decode normally.
 
 - `accepted` — a message the listener accepted after its routing script
-  resolved, decoded into `mxraven.notify.AcceptedMessage`. It carries the SMTP
+  resolved, decoded into `corbie.notify.AcceptedMessage`. It carries the SMTP
   envelope, the parsed header summary, every header, the routing decision, and
   optional scan verdicts. An MTA listener's accepted event also carries
   raw-message access that `RawEmail.fetch()` downloads; a submission
   listener's leaves it empty.
 - `attempt` — one egress side effect for an accepted message, decoded into
-  `mxraven.notify.AttemptEvent`. A routing script that stages several effects
+  `corbie.notify.AttemptEvent`. A routing script that stages several effects
   reports each one, so a message whose script forwards and archives produces an
   attempt event for each. The channel is `smtp` or `s3`.
 - `fault` — a sampled MTA routing-script fault, decoded into
-  `mxraven.notify.FaultEvent`. A faulting MTA script defers the message with a
+  `corbie.notify.FaultEvent`. A faulting MTA script defers the message with a
   `451 4.3.0` reply, so no accepted event exists to explain it. Submission
   faults still use the listener-type default and appear on the accepted event.
 
-Every kind carries `message_ref`, the mxRaven message reference. For an
+Every kind carries `message_ref`, the Corbie message reference. For an
 outbound listener it is the value a submission reply reports as
 `message_ref=`, so it joins an event back to the send that produced it: `send()`
 returns the same value as `SendResult.message_ref`. It is the only identifier in
@@ -60,16 +60,16 @@ script did:
 | `script_revision_id`, `script_revision` | The published script revision that ran, when one ran. |
 | `intents` | The non-terminal effects that executed with the terminal, in call order. |
 | `skipped` | Non-terminal effects an execution-time check skipped, such as a header covered by a passing DKIM signature. |
-| `log` | The script's `mx.log` lines, in order. A fault adds a synthesized line. |
+| `log` | The script's `corbie.log` lines, in order. A fault adds a synthesized line. |
 | `fault` | Why a submission listener's script faulted and the default applied. An MTA fault is reported by a `FaultEvent`. The message may contain tenant-authored text. |
-| `http_calls` | Audit records for `mx.http` calls: endpoint, status, duration, sizes, error, and `cached` when an identical earlier call in the same transaction answered it. Response bodies are never recorded. |
+| `http_calls` | Audit records for `corbie.http` calls: endpoint, status, duration, sizes, error, and `cached` when an identical earlier call in the same transaction answered it. Response bodies are never recorded. |
 
 Compare `terminal_action` against `TerminalAction` and `intents[].kind` against
 `RoutingIntentKind`. Both enums are open on the wire, so an unknown future
 value is preserved as its raw string.
 
 ```python
-from mxraven.notify import NotificationKind
+from corbie.notify import NotificationKind
 
 event = delivery.event
 if event.kind is NotificationKind.ACCEPTED and event.accepted is not None:
@@ -107,12 +107,12 @@ if event.kind is NotificationKind.FAULT and event.fault is not None:
 ```python
 import os
 
-from mxraven.notify import NotificationClient, NotificationKind
+from corbie.notify import NotificationClient, NotificationKind
 
 with NotificationClient.connect(
-    url="wss://nats.mxraven.com",
-    username="mxr_tx_ab12cd34ef56",
-    secret=os.environ["MXRAVEN_SECRET"],
+    url="wss://nats.corbie.sh",
+    username="crb_tx_ab12cd34ef56",
+    secret=os.environ["CORBIE_SECRET"],
     listener=listener_id,
 ) as client:
     for delivery in client.events():
@@ -143,20 +143,20 @@ Handlers run on a worker thread. To stop a blocking `consume` call, call
 
 ## Asynchronous client
 
-The asyncio counterpart lives in `mxraven.aio.notify` with the same payloads and
+The asyncio counterpart lives in `corbie.aio.notify` with the same payloads and
 error surface:
 
 ```python
 import asyncio
 
-from mxraven.aio.notify import NotificationClient
+from corbie.aio.notify import NotificationClient
 
 
 async def main() -> None:
     client = await NotificationClient.connect(
-        url="wss://nats.mxraven.com",
-        username="mxr_tx_ab12cd34ef56",
-        secret=os.environ["MXRAVEN_SECRET"],
+        url="wss://nats.corbie.sh",
+        username="crb_tx_ab12cd34ef56",
+        secret=os.environ["CORBIE_SECRET"],
         listener=listener_id,
     )
     try:

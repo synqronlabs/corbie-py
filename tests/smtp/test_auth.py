@@ -1,10 +1,10 @@
-"""Tests for SASL AUTH encoding and selection, ported from mxraven-js."""
+"""Tests for SASL AUTH encoding and selection, ported from corbie-js."""
 
 from __future__ import annotations
 
 import pytest
 
-from mxraven._internal.smtp.auth import encode_login, encode_plain, select_mechanism
+from corbie._internal.smtp.auth import encode_login, encode_plain, select_mechanism
 
 
 def test_encode_plain() -> None:

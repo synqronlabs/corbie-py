@@ -1,11 +1,11 @@
 # Signed endpoint requests
 
-A listener's routing script can call a tenant endpoint with `mx.http`. mxRaven
+A listener's routing script can call a tenant endpoint with `corbie.http`. Corbie
 signs each call with the endpoint's key using HMAC-SHA256 over a canonical
-request string and sends the signature in the `X-MxRaven-*` headers.
+request string and sends the signature in the `X-Corbie-*` headers.
 
-The signature scheme is the one mxRaven used for webhook deliveries, so the
-module is still `mxraven.webhook`. The script decides the request body, so
+The signature scheme is the one Corbie used for webhook deliveries, so the
+module is still `corbie.webhook`. The script decides the request body, so
 verification stops at the signature: parse the payload your endpoint defines.
 
 ## Verify
@@ -13,7 +13,7 @@ verification stops at the signature: parse the payload your endpoint defines.
 ```python
 import json
 
-from mxraven.webhook import Verifier, WebhookRequest
+from corbie.webhook import Verifier, WebhookRequest
 
 verifier = Verifier(secret=endpoint_secret)
 request = WebhookRequest.create(method, url, headers, body)  # any adapter
@@ -56,14 +56,14 @@ Fields are joined by newlines (`\n`):
 
 | Header | Meaning |
 | --- | --- |
-| `X-MxRaven-Webhook-ID` | The request ID, a fresh UUID for every call. |
-| `X-MxRaven-Timestamp` | Unix signing time, in seconds. |
-| `X-MxRaven-Signature` | `sha256=<lowercase hex HMAC>`. |
-| `X-MxRaven-Signature-Kid` | Signing key ID. |
-| `X-MxRaven-Listener` | The listener whose routing script made the call. |
-| `X-MxRaven-Revision` | The published script revision that made the call. |
+| `X-Corbie-Webhook-ID` | The request ID, a fresh UUID for every call. |
+| `X-Corbie-Timestamp` | Unix signing time, in seconds. |
+| `X-Corbie-Signature` | `sha256=<lowercase hex HMAC>`. |
+| `X-Corbie-Signature-Kid` | Signing key ID. |
+| `X-Corbie-Listener` | The listener whose routing script made the call. |
+| `X-Corbie-Revision` | The published script revision that made the call. |
 
-`X-MxRaven-Listener` and `X-MxRaven-Revision` identify the call but are not
+`X-Corbie-Listener` and `X-Corbie-Revision` identify the call but are not
 part of the signed canonical request. Treat them as context, not as an
 authorization decision.
 
@@ -75,7 +75,7 @@ default.
 ## Stored credentials
 
 An endpoint configured with a stored credential is called with that credential
-header instead of mxRaven's signature. Those calls carry no `X-MxRaven-*`
+header instead of Corbie's signature. Those calls carry no `X-Corbie-*`
 headers, so `Verifier` does not apply; authenticate the credential the endpoint
 expects instead.
 

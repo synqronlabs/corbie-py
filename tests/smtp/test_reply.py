@@ -1,16 +1,16 @@
-"""Tests for SMTP reply parsing, ported from raven and mxraven-js."""
+"""Tests for SMTP reply parsing, ported from raven and corbie-js."""
 
 from __future__ import annotations
 
 import pytest
 
-from mxraven._internal.smtp.reply import (
+from corbie._internal.smtp.reply import (
     Reply,
     parse_enhanced_code,
     parse_reply_line,
     reply_from_lines,
 )
-from mxraven.errors import SMTPProtocolError
+from corbie.errors import SMTPProtocolError
 
 
 @pytest.mark.parametrize(

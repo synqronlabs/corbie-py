@@ -1,10 +1,10 @@
-"""Tests for RFC 5322 mailbox parsing and formatting, ported from mxraven-js."""
+"""Tests for RFC 5322 mailbox parsing and formatting, ported from corbie-js."""
 
 from __future__ import annotations
 
 import pytest
 
-from mxraven._internal.address import (
+from corbie._internal.address import (
     MailboxAddress,
     contains_non_ascii,
     format_address,

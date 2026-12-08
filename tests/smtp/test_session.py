@@ -10,18 +10,18 @@ import pytest
 if TYPE_CHECKING:
     import ssl
 
-from mxraven._internal.address import parse_address
-from mxraven._internal.smtp.driver import ConnectionConfig
-from mxraven._internal.smtp.session import Session
-from mxraven._internal.smtp.transaction import Recipient, Transaction
-from mxraven.errors import (
+from corbie._internal.address import parse_address
+from corbie._internal.smtp.driver import ConnectionConfig
+from corbie._internal.smtp.session import Session
+from corbie._internal.smtp.transaction import Recipient, Transaction
+from corbie.errors import (
     SMTPCapabilityError,
     SMTPConnectionError,
     SMTPError,
     SMTPTimeoutError,
     SMTPTransactionError,
 )
-from mxraven.message import BuiltMessage, Message
+from corbie.message import BuiltMessage, Message
 from tests.fake_smtp import FakeSMTPConfig, FakeSMTPServer, make_tls_pair, running_server
 
 

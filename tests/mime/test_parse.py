@@ -1,4 +1,4 @@
-"""MIME parsing tests, ported from mxraven-go and mxraven-js."""
+"""MIME parsing tests, ported from corbie-go and corbie-js."""
 
 from __future__ import annotations
 
@@ -6,8 +6,8 @@ from datetime import UTC, datetime
 
 import pytest
 
-from mxraven.errors import MimeNestingError, MimePartsError
-from mxraven.mime import parse_email
+from corbie.errors import MimeNestingError, MimePartsError
+from corbie.mime import parse_email
 
 ALTERNATIVE_WITH_ATTACHMENT = (
     b"Subject: Test message\n"

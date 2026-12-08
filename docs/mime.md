@@ -2,13 +2,13 @@
 
 An accepted notification describes inbound mail as JSON, but an MTA listener's
 event also carries the full message as raw RFC 5322 bytes behind its
-`raw_email` reference. `mxraven.mime` turns those bytes into headers, addresses,
+`raw_email` reference. `corbie.mime` turns those bytes into headers, addresses,
 bodies, and decoded attachments. It uses only the standard library.
 
 ## Parse bytes you already hold
 
 ```python
-from mxraven.mime import parse_email
+from corbie.mime import parse_email
 
 email = parse_email(raw_bytes)
 print(email.subject, len(email.attachments))
@@ -19,8 +19,8 @@ for attachment in email.attachments:
 ## Fetch and parse in one step
 
 ```python
-from mxraven.mime import fetch_and_parse_raw_email
-from mxraven.notify import NotificationKind
+from corbie.mime import fetch_and_parse_raw_email
+from corbie.notify import NotificationKind
 
 event = delivery.event
 if event.kind is NotificationKind.ACCEPTED and event.accepted is not None:
@@ -36,10 +36,10 @@ event every `raw_email` field is empty and there is nothing to download.
 The download verifies the declared size and SHA-256 digest and sends the
 short-lived bearer token in the `Authorization` header. Do not log that token.
 
-The asyncio counterpart lives in `mxraven.aio.mime`:
+The asyncio counterpart lives in `corbie.aio.mime`:
 
 ```python
-from mxraven.aio.mime import fetch_and_parse_raw_email
+from corbie.aio.mime import fetch_and_parse_raw_email
 
 email = await fetch_and_parse_raw_email(event.accepted.raw_email)
 ```

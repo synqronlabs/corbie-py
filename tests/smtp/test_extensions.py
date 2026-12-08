@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from mxraven._internal.smtp.extensions import capabilities_from, parse_extensions
+from corbie._internal.smtp.extensions import capabilities_from, parse_extensions
 
 
 def test_parse_extensions_basic() -> None:

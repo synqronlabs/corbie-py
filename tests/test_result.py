@@ -4,8 +4,8 @@ from __future__ import annotations
 
 import pytest
 
-from mxraven.errors import SMTPError
-from mxraven.result import RecipientResult, Result, parse_message_ref
+from corbie.errors import SMTPError
+from corbie.result import RecipientResult, Result, parse_message_ref
 
 
 @pytest.mark.parametrize(

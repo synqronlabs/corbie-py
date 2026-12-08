@@ -1,10 +1,10 @@
-"""Tests for RFC 3461 DSN parameter encoding, ported from mxraven-js."""
+"""Tests for RFC 3461 DSN parameter encoding, ported from corbie-js."""
 
 from __future__ import annotations
 
 import pytest
 
-from mxraven._internal.smtp.dsn import (
+from corbie._internal.smtp.dsn import (
     encode_xtext,
     format_envelope_id,
     format_original_recipient,

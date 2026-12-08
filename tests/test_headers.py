@@ -1,10 +1,10 @@
-"""Tests for header folding and validation, ported from mxraven-js."""
+"""Tests for header folding and validation, ported from corbie-js."""
 
 from __future__ import annotations
 
 import pytest
 
-from mxraven._internal.headers import (
+from corbie._internal.headers import (
     fold_header,
     serialize_headers,
     validate_header,

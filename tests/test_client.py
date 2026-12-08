@@ -11,7 +11,7 @@ if TYPE_CHECKING:
     import ssl
     from collections.abc import Iterator
 
-from mxraven import (
+from corbie import (
     Client,
     DeliveryBy,
     DeliveryByMode,

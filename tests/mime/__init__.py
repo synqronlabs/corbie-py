@@ -1,1 +1,1 @@
-"""Tests for mxraven.mime."""
+"""Tests for corbie.mime."""

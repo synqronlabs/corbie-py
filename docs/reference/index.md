@@ -5,32 +5,32 @@ The reference is generated from the source with
 
 ## Root package
 
-::: mxraven
+::: corbie
 
 ## Asynchronous client
 
-::: mxraven.aio
+::: corbie.aio
 
 ## Signed endpoint requests
 
-::: mxraven.webhook
+::: corbie.webhook
 
 ## MIME parsing
 
-::: mxraven.mime
+::: corbie.mime
 
 ## Feedback
 
-::: mxraven.feedback
+::: corbie.feedback
 
 ## Notifications
 
-::: mxraven.notify
+::: corbie.notify
 
 ## Asynchronous notifications
 
-::: mxraven.aio.notify
+::: corbie.aio.notify
 
 ## Asynchronous MIME parsing
 
-::: mxraven.aio.mime
+::: corbie.aio.mime

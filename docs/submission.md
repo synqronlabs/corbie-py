@@ -1,6 +1,6 @@
 # SMTP submission
 
-The root `mxraven` package submits mail to the mxRaven SMTP submission service
+The root `corbie` package submits mail to the Corbie SMTP submission service
 on port 587. The service requires STARTTLS and SMTP AUTH.
 
 ## Composing messages
@@ -8,7 +8,7 @@ on port 587. The service requires STARTTLS and SMTP AUTH.
 `Message` is a mutable, chainable builder. A message may be sent more than once.
 
 ```python
-from mxraven import Message
+from corbie import Message
 
 message = (
     Message()
@@ -49,7 +49,7 @@ asks for the message to be returned when the deadline passes;
 must advertise `DELIVERBY`, otherwise `send` raises `SMTPCapabilityError`.
 
 ```python
-from mxraven import DeliveryBy, DeliveryByMode
+from corbie import DeliveryBy, DeliveryByMode
 
 message = (
     Message()
@@ -78,7 +78,7 @@ client.send_raw(
 
 ## Results
 
-`send` returns a `Result` with the mxRaven `message_ref`, the final SMTP reply,
+`send` returns a `Result` with the Corbie `message_ref`, the final SMTP reply,
 and per-recipient acceptance.
 
 ## Connection pooling

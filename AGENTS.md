@@ -2,23 +2,23 @@
 
 ## Project
 
-`mxraven-py` is the Python SDK for the **mail-facing** mxRaven runtime
+`corbie-py` is the Python SDK for the **mail-facing** Corbie runtime
 surfaces:
 
-- **SMTP submission** — the root package (`mxraven`).
-- **Signed endpoint request verification** — `mxraven.webhook`.
-- **Inbound MIME parsing** — `mxraven.mime` and `mxraven.aio.mime`. Raw-message
+- **SMTP submission** — the root package (`corbie`).
+- **Signed endpoint request verification** — `corbie.webhook`.
+- **Inbound MIME parsing** — `corbie.mime` and `corbie.aio.mime`. Raw-message
   access comes from an accepted notification.
-- **Recipient feedback and RFC 8058 one-click unsubscribe** — `mxraven.feedback`.
-- **Client notification events over NATS JetStream** — `mxraven.notify` and
-  `mxraven.aio.notify`, including routing-script decisions and sampled MTA fault
+- **Recipient feedback and RFC 8058 one-click unsubscribe** — `corbie.feedback`.
+- **Client notification events over NATS JetStream** — `corbie.notify` and
+  `corbie.aio.notify`, including routing-script decisions and sampled MTA fault
   events. The transport is the optional `notify` extra; the rest of the SDK
   stays dependency-free.
 
 It is the Python counterpart of:
 
-- `github.com/synqronlabs/mxraven-go/mail` (Go SDK, with `admin`),
-- `@mxraven/mail` (TypeScript SDK), and
+- `github.com/synqronlabs/corbie-go/mail` (Go SDK, with `admin`),
+- `@corbie/mail` (TypeScript SDK), and
 - `github.com/synqronlabs/raven` (the Go SMTP library and message builder that
   the Go SDK wraps).
 
@@ -83,16 +83,16 @@ single Python version is enough locally; CI covers 3.11–3.14.
 
 ### Packaging and modules
 
-- Source lives under `src/mxraven/` (src layout). Never add importable code at
+- Source lives under `src/corbie/` (src layout). Never add importable code at
   the repository root.
-- The package ships `src/mxraven/py.typed`. Keep it; downstream type checkers
+- The package ships `src/corbie/py.typed`. Keep it; downstream type checkers
   rely on it.
 - Start every module with `from __future__ import annotations`. Annotations are
   never evaluated at runtime.
-- Use absolute imports inside the package (`from mxraven._internal.smtp import
+- Use absolute imports inside the package (`from corbie._internal.smtp import
   pool`). Relative imports are acceptable within a subpackage but keep them
   short.
-- Put implementation details in `mxraven._internal` (and `_`-prefixed modules).
+- Put implementation details in `corbie._internal` (and `_`-prefixed modules).
   Nothing there is public; it may change without notice or a version bump.
 - Public subpackages define their surface in `__init__.py` and set `__all__`.
 
@@ -217,7 +217,7 @@ Defaults and safety:
 **Do not just check errors; handle them gracefully.** Exceptions are part of the
 public API.
 
-- Define a small hierarchy rooted at `MxRavenError`. Raise it for runtime and
+- Define a small hierarchy rooted at `CorbieError`. Raise it for runtime and
   service failures.
 - Use `SMTPError` (`code`, `enhanced_code`, `message`, `.permanent`,
   `.transient`) for rejected SMTP commands, `SMTPTransactionError` (carrying
@@ -268,7 +268,7 @@ def send(self, message: Message, *, timeout: float | None = None) -> Result:
             defaults.
 
     Returns:
-        The server's result for the submission, including the mxRaven
+        The server's result for the submission, including the Corbie
         `message_ref` and per-recipient acceptance.
 
     Raises:
@@ -298,7 +298,7 @@ def send(self, message: Message, *, timeout: float | None = None) -> Result:
   output is explicitly contractual.
 - Add a regression test for every bug fix.
 - **Port the relevant cases from the Go SDK and `raven` test suites** whenever
-  behaviour mirrors them (`tmp/mxraven-go`, `tmp/raven`). Parity must be
+  behaviour mirrors them (`tmp/corbie-go`, `tmp/raven`). Parity must be
   verified, not assumed, especially for:
   - endpoint signature canonicalization (share byte-exact test vectors),
   - notification accepted/attempt/fault decoding and routing decisions,
@@ -356,9 +356,9 @@ justification and a discussion in the change description.
   `dist/` is gitignored.
 - The version is derived from git tags by hatch-vcs; `0.1.0` is the fallback in
   a tree with no tags. Do not hard-code a version.
-- Public entry points are the root package and the `mxraven.webhook` /
-  `mxraven.feedback` / `mxraven.notify` (with `mxraven.aio.notify`) / `mxraven.mime`
-  (with `mxraven.aio.mime`) subpackages. Adding a subpackage requires updating
+- Public entry points are the root package and the `corbie.webhook` /
+  `corbie.feedback` / `corbie.notify` (with `corbie.aio.notify`) / `corbie.mime`
+  (with `corbie.aio.mime`) subpackages. Adding a subpackage requires updating
   `mkdocs.yml` and the docs nav.
 - Run `uv run check-wheel-contents dist/*.whl` and `uv run twine check dist/*`
   whenever packaging changes. Keep `py.typed` and `license-files` correct.

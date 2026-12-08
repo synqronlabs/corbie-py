@@ -8,7 +8,7 @@ from email.parser import BytesParser
 
 import pytest
 
-from mxraven.message import Attachment, DeliveryBy, DeliveryByMode, Envelope, Message
+from corbie.message import Attachment, DeliveryBy, DeliveryByMode, Envelope, Message
 
 pytestmark = pytest.mark.filterwarnings("error")
 

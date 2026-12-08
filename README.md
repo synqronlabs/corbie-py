@@ -1,26 +1,19 @@
-# mxRaven Python SDK — deprecated
+# Corbie Python SDK
 
-> **This package is renamed.** `mxraven` is the retired mxRaven Python SDK.
-> New projects should install [`corbie`](https://pypi.org/project/corbie/).
-> The Corbie SDK lives at
-> [synqronlabs/corbie-py](https://github.com/synqronlabs/corbie-py).
-> This package receives no further feature releases.
+A Python SDK for the Corbie **mail-facing** runtime surfaces:
 
-A Python SDK for the mxRaven **mail-facing** runtime surfaces:
-
-- **SMTP submission** — the root package (`mxraven`).
-- **Signed endpoint request verification** — `mxraven.webhook`.
-- **Inbound MIME parsing** — `mxraven.mime` and `mxraven.aio.mime`.
-- **Recipient feedback and RFC 8058 one-click unsubscribe** — `mxraven.feedback`.
-- **Client notification events over NATS JetStream** — `mxraven.notify` and
-  `mxraven.aio.notify`, including routing-script decisions and sampled MTA fault
+- **SMTP submission** — the root package (`corbie`).
+- **Signed endpoint request verification** — `corbie.webhook`.
+- **Inbound MIME parsing** — `corbie.mime` and `corbie.aio.mime`.
+- **Recipient feedback and RFC 8058 one-click unsubscribe** — `corbie.feedback`.
+- **Client notification events over NATS JetStream** — `corbie.notify` and
+  `corbie.aio.notify`, including routing-script decisions and sampled MTA fault
   events.
 
 It is the Python counterpart of the Go SDK at
-[`github.com/synqronlabs/mxraven-go/mail`](https://github.com/synqronlabs/mxraven-go/tree/main/mail)
-and the TypeScript SDK
-[`@mxraven/mail`](https://github.com/synqronlabs/mxraven-js), and exposes the
-same capabilities behind an idiomatic Python API.
+[`github.com/synqronlabs/corbie-go/mail`](https://github.com/synqronlabs/corbie-go/tree/main/mail)
+and the TypeScript SDK, and exposes the same capabilities behind an idiomatic
+Python API.
 
 > **Status:** stable. The public API follows Semantic Versioning; breaking
 > changes require a new major release.
@@ -38,17 +31,17 @@ optional `notify` extra.
 ## Install
 
 ```sh
-uv add mxraven
+uv add corbie
 # or
-pip install mxraven
+pip install corbie
 ```
 
 For client notifications, install the extra:
 
 ```sh
-uv add "mxraven[notify]"
+uv add "corbie[notify]"
 # or
-pip install "mxraven[notify]"
+pip install "corbie[notify]"
 ```
 
 ## Quick start
@@ -56,12 +49,12 @@ pip install "mxraven[notify]"
 ```python
 import os
 
-from mxraven import Client, Message
+from corbie import Client, Message
 
 client = Client(
-    host="smtp.mxraven.com",
-    username="mxr_tx_ab12cd34ef56",
-    secret=os.environ["MXRAVEN_SECRET"],
+    host="smtp.corbie.mx",
+    username="crb_tx_ab12cd34ef56",
+    secret=os.environ["CORBIE_SECRET"],
 )
 
 try:
@@ -100,7 +93,7 @@ Rejected commands raise `SMTPError`; when every recipient is rejected,
 `SMTPTransactionError` is raised with the per-recipient `result`.
 
 ```python
-from mxraven import SMTPError
+from corbie import SMTPError
 
 try:
     client.send(message)
@@ -111,7 +104,7 @@ except SMTPError as error:
 
 ## Signed endpoint requests
 
-A listener's routing script can call a tenant endpoint with `mx.http`. mxRaven
+A listener's routing script can call a tenant endpoint with `corbie.http`. Corbie
 signs each call with the endpoint's signing secret, not the submission API key.
 Verification stops at the signature because the script decides the request
 body; parse the payload your endpoint defines.
@@ -120,9 +113,9 @@ body; parse the payload your endpoint defines.
 import json
 import os
 
-from mxraven.webhook import HEADER_LISTENER, Verifier, WebhookRequest
+from corbie.webhook import HEADER_LISTENER, Verifier, WebhookRequest
 
-verifier = Verifier(secret=os.environ["MXRAVEN_ENDPOINT_SECRET"])
+verifier = Verifier(secret=os.environ["CORBIE_ENDPOINT_SECRET"])
 request = WebhookRequest.create(method, url, headers, body)  # any adapter
 verifier.verify(request)
 
@@ -131,12 +124,12 @@ caller = request.header(HEADER_LISTENER)  # unsigned context, not authorization
 ```
 
 The signature is HMAC-SHA256 over a canonical request string and is sent in the
-`X-MxRaven-*` headers. `X-MxRaven-Listener` and `X-MxRaven-Revision` identify
+`X-Corbie-*` headers. `X-Corbie-Listener` and `X-Corbie-Revision` identify
 the script call but are not part of the signature. The signing secret is used
 as literal key bytes; do not base64-decode it.
 
 An endpoint configured with a stored credential is called with that credential
-header instead of mxRaven's signature. Those calls carry no `X-MxRaven-*`
+header instead of Corbie's signature. Those calls carry no `X-Corbie-*`
 headers, so `Verifier` does not apply; authenticate the credential your endpoint
 expects.
 
@@ -146,7 +139,7 @@ An accepted notification carries raw-message access for an MTA listener. Turn
 those bytes into headers, addresses, bodies, and decoded attachments.
 
 ```python
-from mxraven.mime import fetch_and_parse_raw_email
+from corbie.mime import fetch_and_parse_raw_email
 
 if event.accepted is not None and event.accepted.raw_email.access_token:
     email = fetch_and_parse_raw_email(event.accepted.raw_email)
@@ -154,23 +147,23 @@ if event.accepted is not None and event.accepted.raw_email.access_token:
 ```
 
 `parse_email(raw_bytes)` parses bytes you already hold. The asyncio counterpart
-is `mxraven.aio.mime`. See
-[MIME parsing](https://synqronlabs.github.io/mxraven-py/mime/) for the full
+is `corbie.aio.mime`. See
+[MIME parsing](https://synqronlabs.github.io/corbie-py/mime/) for the full
 surface.
 
 ## Feedback
 
-Teach the spam filter with the exact raw message bytes mxRaven processed, or
+Teach the spam filter with the exact raw message bytes Corbie processed, or
 perform a one-click unsubscribe. Learning uses the same submission API key as
 SMTP submission, over HTTP Basic auth.
 
 ```python
-from mxraven.feedback import Client as FeedbackClient
+from corbie.feedback import Client as FeedbackClient
 
 feedback = FeedbackClient(
-    base_url="https://feedback.mxraven.com",
-    username="mxr_tx_ab12cd34ef56",
-    secret=os.environ["MXRAVEN_SECRET"],
+    base_url="https://api.corbie.sh",
+    username="crb_tx_ab12cd34ef56",
+    secret=os.environ["CORBIE_SECRET"],
 )
 feedback.learn_spam(raw_message_bytes)
 ```
@@ -184,12 +177,12 @@ skips, script log lines, and any fault. A sampled MTA fault event explains a
 script fault that deferred the transaction.
 
 ```python
-from mxraven.notify import NotificationClient
+from corbie.notify import NotificationClient
 
 with NotificationClient.connect(
-    url="wss://nats.mxraven.com",
-    username="mxr_tx_ab12cd34ef56",
-    secret=os.environ["MXRAVEN_SECRET"],
+    url="wss://nats.corbie.sh",
+    username="crb_tx_ab12cd34ef56",
+    secret=os.environ["CORBIE_SECRET"],
     listener=listener_id,
 ) as client:
     for delivery in client.events():
@@ -203,8 +196,8 @@ with NotificationClient.connect(
         delivery.ack()
 ```
 
-The asyncio counterpart is `mxraven.aio.notify`. See
-[Notifications](https://synqronlabs.github.io/mxraven-py/notifications/) for
+The asyncio counterpart is `corbie.aio.notify`. See
+[Notifications](https://synqronlabs.github.io/corbie-py/notifications/) for
 the full surface.
 
 ## Development

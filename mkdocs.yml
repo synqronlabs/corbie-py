@@ -1,8 +1,8 @@
-site_name: mxRaven Python SDK
-site_description: Python SDK for the mxRaven mail runtime.
-site_url: https://synqronlabs.github.io/mxraven-py/
-repo_url: https://github.com/synqronlabs/mxraven-py
-repo_name: synqronlabs/mxraven-py
+site_name: Corbie Python SDK
+site_description: Python SDK for the Corbie mail runtime.
+site_url: https://synqronlabs.github.io/corbie-py/
+repo_url: https://github.com/synqronlabs/corbie-py
+repo_name: synqronlabs/corbie-py
 edit_uri: edit/main/docs/
 
 strict: true
@@ -57,7 +57,7 @@ plugins:
             signature_crossrefs: true
 
 watch:
-  - src/mxraven
+  - src/corbie
 
 markdown_extensions:
   - admonition

@@ -1,4 +1,4 @@
-"""Tests for signed endpoint request verification, ported from mxraven-js."""
+"""Tests for signed endpoint request verification, ported from corbie-js."""
 
 from __future__ import annotations
 
@@ -9,8 +9,8 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from mxraven.errors import InvalidSignatureError, PayloadTooLargeError, WebhookError
-from mxraven.webhook import (
+from corbie.errors import InvalidSignatureError, PayloadTooLargeError, WebhookError
+from corbie.webhook import (
     HEADER_LISTENER,
     HEADER_REVISION,
     HEADER_SIGNATURE,
@@ -27,7 +27,7 @@ if TYPE_CHECKING:
 SECRET = "whsec_dGVzdHNlY3JldA"
 OTHER_SECRET = "whsec_other"
 KID = "whk_test"
-URL = "https://hooks.example.com/mxraven?tenant=acme"
+URL = "https://hooks.example.com/corbie?tenant=acme"
 WEBHOOK_ID = "task-123"
 
 BODY = '{"from":"sender@example.net","verdict":"allow"}'
@@ -62,10 +62,10 @@ def make_request(
     **extra: str,
 ) -> WebhookRequest:
     headers: Mapping[str, str] = {
-        "X-MxRaven-Webhook-ID": WEBHOOK_ID,
-        "X-MxRaven-Timestamp": timestamp,
-        "X-MxRaven-Signature-Kid": KID,
-        "X-MxRaven-Signature": signature
+        "X-Corbie-Webhook-ID": WEBHOOK_ID,
+        "X-Corbie-Timestamp": timestamp,
+        "X-Corbie-Signature-Kid": KID,
+        "X-Corbie-Signature": signature
         if signature is not None
         else sign(secret, timestamp, body, url=url),
         **extra,
@@ -88,12 +88,12 @@ def test_body_hash_matches_reference() -> None:
 @pytest.mark.parametrize(
     ("secret", "timestamp", "expected"),
     [
-        (SECRET, "1700000000", "cb70ae20d823d10da10cc9ecafed4224b5433ab68fb3ab44314ccbefc677ce06"),
-        (SECRET, "1789302600", "3102000a6c1ab22998c4e519b60f945cc0c33836b95f6207ed00b997fc7e911a"),
+        (SECRET, "1700000000", "79fa771222dd7114c307394d5e404b0050e94dba32f62e1c61e86c06691eece2"),
+        (SECRET, "1789302600", "385ac10b6cecf4e7843f3344261c8a011f2ac7b622a52089639ae2048080c94f"),
         (
             OTHER_SECRET,
             "1700000000",
-            "9356891083aa3288b6af8f839b611363e9b7b611e2863bad303d20666ff79c1d",
+            "54c58acc96c480d74ffd78704c11e3631cdb109b1c77ab23fa2d35d74095ca93",
         ),
     ],
 )
@@ -106,12 +106,12 @@ def test_verify_accepts_a_signed_request() -> None:
 
 
 def test_exposes_the_listener_and_revision_header_names() -> None:
-    assert HEADER_WEBHOOK_ID == "x-mxraven-webhook-id"
-    assert HEADER_TIMESTAMP == "x-mxraven-timestamp"
-    assert HEADER_SIGNATURE == "x-mxraven-signature"
-    assert HEADER_SIGNATURE_KID == "x-mxraven-signature-kid"
-    assert HEADER_LISTENER == "x-mxraven-listener"
-    assert HEADER_REVISION == "x-mxraven-revision"
+    assert HEADER_WEBHOOK_ID == "x-corbie-webhook-id"
+    assert HEADER_TIMESTAMP == "x-corbie-timestamp"
+    assert HEADER_SIGNATURE == "x-corbie-signature"
+    assert HEADER_SIGNATURE_KID == "x-corbie-signature-kid"
+    assert HEADER_LISTENER == "x-corbie-listener"
+    assert HEADER_REVISION == "x-corbie-revision"
 
 
 def test_listener_and_revision_are_unsigned_context() -> None:
@@ -151,7 +151,7 @@ def test_rejects_wrong_secret() -> None:
 
 
 @pytest.mark.parametrize(
-    "header", ["X-MxRaven-Webhook-ID", "X-MxRaven-Timestamp", "X-MxRaven-Signature"]
+    "header", ["X-Corbie-Webhook-ID", "X-Corbie-Timestamp", "X-Corbie-Signature"]
 )
 def test_missing_headers(header: str) -> None:
     request = make_request()
@@ -182,7 +182,7 @@ def test_key_rotation_requires_kid() -> None:
     headers = {
         name: value
         for name, value in request.headers.items()
-        if name.lower() != "x-mxraven-signature-kid"
+        if name.lower() != "x-corbie-signature-kid"
     }
     without_kid = WebhookRequest.create(request.method, request.url, headers, request.body)
     with pytest.raises(WebhookError, match="missing signature key ID"):

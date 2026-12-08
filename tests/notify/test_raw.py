@@ -9,9 +9,9 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from mxraven._internal.http import HttpResponse
-from mxraven.errors import RawEmailError
-from mxraven.notify import RawEmail
+from corbie._internal.http import HttpResponse
+from corbie.errors import RawEmailError
+from corbie.notify import RawEmail
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

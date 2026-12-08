@@ -1,1 +1,1 @@
-"""Test suite for the mxRaven Python SDK."""
+"""Test suite for the Corbie Python SDK."""

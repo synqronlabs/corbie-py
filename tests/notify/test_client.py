@@ -7,8 +7,8 @@ import threading
 
 import pytest
 
-from mxraven.errors import NotificationError
-from mxraven.notify import (
+from corbie.errors import NotificationError
+from corbie.notify import (
     STOP_CONSUMING,
     AttemptChannel,
     NotificationClient,
@@ -19,7 +19,7 @@ from mxraven.notify import (
 from tests.notify.fake_nats import FakeNatsEvent, ThreadedFakeNatsServer
 
 LISTENER = "listener-1"
-USERNAME = "mxr_tx_ab12cd34ef56"
+USERNAME = "crb_tx_ab12cd34ef56"
 SECRET = "api-key-secret"
 
 ACCEPTED_BODY = json.dumps(
@@ -104,7 +104,7 @@ def test_connect_authenticates_with_the_api_key() -> None:
         assert options is not None
         assert options["user"] == USERNAME
         assert options["pass"] == SECRET
-        assert options["name"] == "mxraven-notify"
+        assert options["name"] == "corbie-notify"
 
 
 @pytest.mark.parametrize(

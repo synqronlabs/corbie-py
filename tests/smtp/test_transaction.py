@@ -4,9 +4,9 @@ from __future__ import annotations
 
 import pytest
 
-from mxraven._internal.address import MailboxAddress
-from mxraven._internal.smtp.extensions import capabilities_from, parse_extensions
-from mxraven._internal.smtp.transaction import (
+from corbie._internal.address import MailboxAddress
+from corbie._internal.smtp.extensions import capabilities_from, parse_extensions
+from corbie._internal.smtp.transaction import (
     Recipient,
     RecipientDSN,
     Transaction,
@@ -16,8 +16,8 @@ from mxraven._internal.smtp.transaction import (
     dot_stuff_chunk,
     extract_message_id,
 )
-from mxraven.errors import SMTPCapabilityError, SMTPError
-from mxraven.message import DeliveryBy, DeliveryByMode
+from corbie.errors import SMTPCapabilityError, SMTPError
+from corbie.message import DeliveryBy, DeliveryByMode
 
 SENDER = MailboxAddress("sender", "example.com")
 RCPT = MailboxAddress("rcpt", "example.net")

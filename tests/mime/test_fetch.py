@@ -1,4 +1,4 @@
-"""Tests for download-and-parse, ported from mxraven-js fetch-and-parse.test.ts."""
+"""Tests for download-and-parse, ported from corbie-js fetch-and-parse.test.ts."""
 
 from __future__ import annotations
 
@@ -8,10 +8,10 @@ from typing import TYPE_CHECKING
 
 import pytest
 
-from mxraven._internal.http import HttpResponse
-from mxraven.errors import RawEmailError
-from mxraven.mime import fetch_and_parse_raw_email
-from mxraven.notify import RawEmail
+from corbie._internal.http import HttpResponse
+from corbie.errors import RawEmailError
+from corbie.mime import fetch_and_parse_raw_email
+from corbie.notify import RawEmail
 
 if TYPE_CHECKING:
     from collections.abc import Mapping

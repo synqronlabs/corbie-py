@@ -1,1 +1,1 @@
-"""Tests for mxraven.aio.notify."""
+"""Tests for corbie.aio.notify."""

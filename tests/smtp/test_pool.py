@@ -1,4 +1,4 @@
-"""Tests for the bounded connection pool, ported from raven and mxraven-js."""
+"""Tests for the bounded connection pool, ported from raven and corbie-js."""
 
 from __future__ import annotations
 
@@ -9,13 +9,13 @@ from dataclasses import replace
 
 import pytest
 
-from mxraven._internal.address import parse_address
-from mxraven._internal.smtp.driver import ConnectionConfig
-from mxraven._internal.smtp.pool import Pool
-from mxraven._internal.smtp.session import Session
-from mxraven._internal.smtp.transaction import Recipient, Transaction
-from mxraven.errors import SMTPConnectionError, SMTPTransactionError
-from mxraven.message import BuiltMessage, Message
+from corbie._internal.address import parse_address
+from corbie._internal.smtp.driver import ConnectionConfig
+from corbie._internal.smtp.pool import Pool
+from corbie._internal.smtp.session import Session
+from corbie._internal.smtp.transaction import Recipient, Transaction
+from corbie.errors import SMTPConnectionError, SMTPTransactionError
+from corbie.message import BuiltMessage, Message
 from tests.fake_smtp import FakeSMTPConfig, FakeSMTPServer, running_server
 
 

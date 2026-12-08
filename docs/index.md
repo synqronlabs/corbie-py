@@ -1,18 +1,18 @@
-# mxRaven Python SDK
+# Corbie Python SDK
 
-The official Python SDK for the mxRaven **mail-facing** runtime surfaces.
+The official Python SDK for the Corbie **mail-facing** runtime surfaces.
 
 It covers these integration points:
 
-- **SMTP submission** (`mxraven`) — submit mail through the mxRaven submission
+- **SMTP submission** (`corbie`) — submit mail through the Corbie submission
   service.
-- **Signed endpoint requests** (`mxraven.webhook`) — verify the signatures on
-  `mx.http` calls made by a listener's routing script.
-- **MIME parsing** (`mxraven.mime`) — turn the raw message behind an accepted
+- **Signed endpoint requests** (`corbie.webhook`) — verify the signatures on
+  `corbie.http` calls made by a listener's routing script.
+- **MIME parsing** (`corbie.mime`) — turn the raw message behind an accepted
   notification into headers, bodies, and decoded attachments.
-- **Feedback** (`mxraven.feedback`) — train the spam filter and perform RFC 8058
+- **Feedback** (`corbie.feedback`) — train the spam filter and perform RFC 8058
   one-click unsubscribes.
-- **Notifications** (`mxraven.notify`) — consume a listener's accepted-message,
+- **Notifications** (`corbie.notify`) — consume a listener's accepted-message,
   delivery-attempt, and sampled routing-fault events over NATS JetStream,
   including routing-script decisions.
 
@@ -26,9 +26,9 @@ control-plane SDK.
 ## Install
 
 ```sh
-uv add mxraven
+uv add corbie
 # or
-pip install mxraven
+pip install corbie
 ```
 
 See [SMTP submission](submission.md), [Signed endpoint requests](webhooks.md),

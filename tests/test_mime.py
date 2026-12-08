@@ -1,4 +1,4 @@
-"""Tests for MIME body construction, ported from mxraven-js."""
+"""Tests for MIME body construction, ported from corbie-js."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ import re
 
 import pytest
 
-from mxraven._internal.mime import (
+from corbie._internal.mime import (
     build_alternative,
     encode_base64_lines,
     encode_body,
@@ -17,7 +17,7 @@ from mxraven._internal.mime import (
     normalize_line_endings,
     wrap_attachments,
 )
-from mxraven.message import Attachment
+from corbie.message import Attachment
 
 
 @pytest.mark.parametrize(
