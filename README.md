@@ -1,5 +1,11 @@
 # Corbie Python SDK
 
+[![PYPI](https://img.shields.io/pypi/v/corbie?label=PYPI&color=007ec6&style=for-the-badge)](https://pypi.org/project/corbie/)
+[![CI](https://img.shields.io/github/actions/workflow/status/synqronlabs/corbie-py/ci.yml?branch=main&label=CI&style=for-the-badge)](https://github.com/synqronlabs/corbie-py/actions/workflows/ci.yml)
+[![DOCS](https://img.shields.io/badge/DOCS-API%20REFERENCE-007ec6?style=for-the-badge)](https://synqronlabs.github.io/corbie-py/)
+[![LICENSE](https://img.shields.io/badge/LICENSE-APACHE%202.0-007ec6?style=for-the-badge)](./LICENSE)
+[![PYTHON](https://img.shields.io/badge/PYTHON-3.11%2B-fe7d37?style=for-the-badge)](https://www.python.org)
+
 A Python SDK for the Corbie **mail-facing** runtime surfaces:
 
 - **SMTP submission** — the root package (`corbie`).
@@ -105,7 +111,7 @@ except SMTPError as error:
 ## Signed endpoint requests
 
 A listener's routing script can call a tenant endpoint with `corbie.http`. Corbie
-signs each call with the endpoint's signing secret, not the submission API key.
+signs each call with the endpoint's signing secret, not the submission credential.
 Verification stops at the signature because the script decides the request
 body; parse the payload your endpoint defines.
 
@@ -154,7 +160,7 @@ surface.
 ## Feedback
 
 Teach the spam filter with the exact raw message bytes Corbie processed, or
-perform a one-click unsubscribe. Learning uses the same submission API key as
+perform a one-click unsubscribe. Learning uses the same submission credential as
 SMTP submission, over HTTP Basic auth.
 
 ```python
@@ -171,10 +177,10 @@ feedback.learn_spam(raw_message_bytes)
 ## Notifications
 
 Consume the durable mail events a listener publishes over NATS JetStream. This
-needs the `notify` extra and the same API key as SMTP submission. An accepted
-event carries the listener's routing-script decision, including staged effects,
-skips, script log lines, and any fault. A sampled MTA fault event explains a
-script fault that deferred the transaction.
+needs the `notify` extra and the listener's credential. An accepted event
+carries the listener's routing-script decision, including staged effects, skips,
+script log lines, and any fault. A sampled MTA fault event explains a script
+fault that deferred the transaction.
 
 ```python
 from corbie.notify import NotificationClient
