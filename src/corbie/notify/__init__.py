@@ -1,9 +1,11 @@
 """Corbie client notification events.
 
-The notification stream is Corbie's only push channel for mail events. It
-consumes the durable events a listener publishes over NATS JetStream, using the
-same API key as SMTP submission. The transport requires the optional ``notify``
-extra; install ``corbie[notify]``.
+The notification stream is Corbie's pull channel for mail events. It consumes
+the durable events a listener publishes over NATS JetStream, using the same
+credential as submission. The transport requires the optional ``notify``
+extra; install ``corbie[notify]``. The same events can be delivered over signed
+HTTP webhooks by creating a listener webhook subscription and verifying the
+delivery with :mod:`corbie.webhook`.
 
 An accepted event carries the parsed message, the SMTP envelope, the
 routing-script decision, and — for an MTA listener — raw-message access that
@@ -56,6 +58,7 @@ from corbie.notify.event import (
     NotificationEvent,
     NotificationKind,
     StatusOutcome,
+    decode_event,
     decode_notification,
 )
 from corbie.notify.handler import (
@@ -103,5 +106,6 @@ __all__ = [
     "StopConsuming",
     "TerminalAction",
     "Verdicts",
+    "decode_event",
     "decode_notification",
 ]

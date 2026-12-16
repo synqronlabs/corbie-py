@@ -1,8 +1,8 @@
 # Feedback
 
 `corbie.feedback` submits recipient feedback to the Corbie feedback service.
-Learning uses the same submission API key as SMTP submission, over HTTP Basic
-auth.
+Learning uses the same submission credential as SMTP submission, over HTTP
+Basic auth.
 
 ```python
 from corbie.feedback import Client, Disposition

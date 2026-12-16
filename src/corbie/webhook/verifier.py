@@ -1,9 +1,11 @@
-"""Corbie signed endpoint request verification.
+"""Corbie signed request verification.
 
-Routing scripts call tenant-registered endpoints with ``corbie.http``, and Corbie
-signs each call with the endpoint's key. The signature scheme is the one
-Corbie used for webhook deliveries. The script decides the request body, so
-verification stops at the signature: parse the body your endpoint defines.
+Routing scripts call tenant-registered endpoints with ``corbie.http``, and
+listener webhook subscriptions POST client notification events to endpoints.
+Corbie signs each call with the endpoint's key using the same HMAC-SHA256
+scheme. A ``corbie.http`` body is defined by the script; a notification
+delivery body is a client notification event. Parse the payload your endpoint
+defines after verification.
 """
 
 from __future__ import annotations
@@ -15,6 +17,7 @@ from typing import TYPE_CHECKING
 from urllib.parse import urlsplit
 
 from corbie.errors import InvalidSignatureError, PayloadTooLargeError, WebhookError
+from corbie.notify.event import NotificationEvent, decode_event
 
 if TYPE_CHECKING:
     from collections.abc import Callable, Mapping
@@ -22,6 +25,7 @@ if TYPE_CHECKING:
     from corbie.webhook.request import WebhookRequest
 
 __all__ = [
+    "HEADER_EVENT",
     "HEADER_LISTENER",
     "HEADER_REVISION",
     "HEADER_SIGNATURE",
@@ -37,6 +41,7 @@ HEADER_SIGNATURE = "x-corbie-signature"
 HEADER_SIGNATURE_KID = "x-corbie-signature-kid"
 HEADER_LISTENER = "x-corbie-listener"
 HEADER_REVISION = "x-corbie-revision"
+HEADER_EVENT = "x-corbie-event"
 
 _DEFAULT_TOLERANCE = 300.0
 _DEFAULT_MAX_BODY = 1 << 20
@@ -45,24 +50,29 @@ _DIGITS = frozenset("0123456789")
 
 
 class Verifier:
-    """Verifies the signature of a signed Corbie endpoint request.
+    """Verifies the signature of a signed Corbie request.
 
     A verifier is safe for concurrent use once constructed. Configure it with
     a signing secret, with per-key secrets for rotation, or both.
 
-    The listener and revision headers identify the script call but are not part
-    of the signed canonical request. Treat them as context, not as an
+    The listener, revision, and event headers identify the call but are not
+    part of the signed canonical request. Treat them as context, not as an
     authorization decision.
 
-    This verifies signed ``corbie.http`` calls only. An endpoint configured with a
-    stored credential is called with that credential header instead and carries
-    no ``X-Corbie-*`` headers; authenticate it yourself.
+    This verifies signed ``corbie.http`` calls and signed notification webhook
+    deliveries. An endpoint configured with a stored credential is called with
+    that credential header instead and carries no ``X-Corbie-*`` headers;
+    authenticate it yourself.
 
     Example:
         ```python
         verifier = Verifier(secret=endpoint_secret)
         verifier.verify(request)
         payload = json.loads(request.body)
+        ```
+
+        ```python
+        event = verifier.verify_event(request)
         ```
 
     Args:
@@ -123,6 +133,38 @@ class Verifier:
                 stale.
         """
         self._check(request)
+
+    def verify_event(self, request: WebhookRequest) -> NotificationEvent:
+        """Verify a notification webhook delivery and decode its event.
+
+        `request` is a delivery from a listener webhook subscription: the event
+        type comes from :data:`HEADER_EVENT` and the body is the same JSON
+        payload a stream worker receives. The signature is checked exactly as
+        in :meth:`verify`.
+
+        Args:
+            request: The inbound delivery.
+
+        Returns:
+            The decoded notification event.
+
+        Raises:
+            InvalidSignatureError: The signature does not match.
+            PayloadTooLargeError: The body exceeds the configured limit.
+            WebhookError: A required header is missing, the event header is
+                missing, or the timestamp is stale.
+            DecodeError: The body is not a valid notification event.
+        """
+        self._check(request)
+        kind = request.header(HEADER_EVENT).strip()
+        if kind == "":
+            message = "webhook: missing event header"
+            raise WebhookError(message)
+        return decode_event(kind, request.body)
+
+    def verify_notification(self, request: WebhookRequest) -> NotificationEvent:
+        """Alias for :meth:`verify_event`."""
+        return self.verify_event(request)
 
     def _check(self, request: WebhookRequest) -> None:
         if len(request.body) > self._max_body_bytes:

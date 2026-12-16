@@ -2,7 +2,9 @@
 
 These value objects are returned by :meth:`corbie.Client.send` and
 :meth:`corbie.Client.send_raw`, and carried on
-:class:`corbie.SMTPTransactionError` when every recipient is rejected.
+:class:`corbie.SMTPTransactionError` when every recipient is rejected. The
+same :class:`Result` is returned by HTTPS submission, where `code` and
+`message` carry the HTTP status line and `recipients` is empty.
 """
 
 from __future__ import annotations
@@ -40,12 +42,15 @@ class Result:
 
     Attributes:
         message_ref: The Corbie message reference parsed from the final
-            ``DATA`` reply, or an empty string when the server did not report
-            one. This is the durable reference to use for correlation.
-        code: The final SMTP reply code.
-        message: The final SMTP reply text. It is intended for humans and is
-            not stable.
-        recipients: Per-recipient acceptance, in envelope order.
+            ``DATA`` reply or the HTTPS submission response, or an empty string
+            when the server did not report one. This is the durable reference
+            to use for correlation.
+        code: The final SMTP reply code, or the HTTP status for an HTTPS
+            submission.
+        message: The final SMTP reply text or the HTTP status line. It is
+            intended for humans and is not stable.
+        recipients: Per-recipient acceptance, in envelope order. It is empty
+            for HTTPS submission, which does not report per-recipient detail.
     """
 
     message_ref: str = ""

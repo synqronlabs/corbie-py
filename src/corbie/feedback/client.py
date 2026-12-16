@@ -1,7 +1,7 @@
 """Corbie feedback client.
 
 Submits tenant spam/ham training and performs RFC 8058 one-click unsubscribes.
-Learning uses the same submission API key as SMTP submission, over HTTP Basic
+Learning uses the same submission credential as SMTP submission, over HTTP Basic
 auth.
 """
 
@@ -67,8 +67,8 @@ class Client:
     Args:
         base_url: The feedback service base URL, for example
             ``https://api.corbie.sh``.
-        username: The submission API key username, used for learning.
-        secret: The submission API key secret, used for learning.
+        username: The submission credential username, used for learning.
+        secret: The submission credential secret, used for learning.
         timeout: The request timeout in seconds. Defaults to ``30``.
         transport: An optional HTTP transport to use instead of the default.
 
@@ -174,8 +174,8 @@ class AsyncClient:
 
     Args:
         base_url: The feedback service base URL.
-        username: The submission API key username, used for learning.
-        secret: The submission API key secret, used for learning.
+        username: The submission credential username, used for learning.
+        secret: The submission credential secret, used for learning.
         timeout: The request timeout in seconds. Defaults to ``30``.
         transport: An optional asynchronous HTTP transport.
 

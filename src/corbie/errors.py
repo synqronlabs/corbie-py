@@ -17,6 +17,7 @@ __all__ = [
     "CorbieError",
     "DecodeError",
     "FeedbackError",
+    "HTTPError",
     "InvalidSignatureError",
     "MimeError",
     "MimeNestingError",
@@ -30,6 +31,7 @@ __all__ = [
     "SMTPProtocolError",
     "SMTPTimeoutError",
     "SMTPTransactionError",
+    "SubmissionError",
     "WebhookError",
 ]
 
@@ -39,6 +41,8 @@ _PERMANENT_MIN = 500
 _PERMANENT_MAX = 600
 _TOO_MANY_REQUESTS = 429
 _SERVER_ERROR_MIN = 500
+_HTTP_CLIENT_ERROR_MIN = 400
+_HTTP_CLIENT_ERROR_MAX = 500
 
 
 class CorbieError(Exception):
@@ -119,16 +123,98 @@ class SMTPTransactionError(CorbieError):
         super().__init__(message)
 
 
+class HTTPError(CorbieError):
+    """A refusal from the Corbie HTTPS submission endpoint.
+
+    `code` is the stable machine-readable problem code, such as
+    ``not_permitted``, ``rate_limited``, or ``message_too_large``. `detail` is
+    the human-readable explanation and is not stable. When the submission
+    server made the decision, `smtp` carries its reply and is also available as
+    :attr:`__cause__`.
+
+    Attributes:
+        status_code: The HTTP response status.
+        code: The stable machine-readable problem code.
+        detail: The safe human-readable explanation, when provided.
+        retry_after: The server-requested delay before retrying, in seconds.
+        smtp: The underlying SMTP refusal, when the submission server made the
+            decision.
+    """
+
+    def __init__(
+        self,
+        status_code: int,
+        code: str = "",
+        detail: str = "",
+        retry_after: float = 0.0,
+        smtp: SMTPError | None = None,
+    ) -> None:
+        """Initialize the error.
+
+        Args:
+            status_code: The HTTP response status.
+            code: The stable machine-readable problem code.
+            detail: The human-readable explanation, when provided.
+            retry_after: The requested retry delay in seconds.
+            smtp: The underlying SMTP refusal, when one was returned.
+        """
+        self.status_code = status_code
+        self.code = code
+        self.detail = detail
+        self.retry_after = retry_after
+        self.smtp = smtp
+        text = "mail: HTTP submission"
+        if status_code != 0:
+            text = f"{text} {status_code}"
+        if code:
+            text = f"{text} {code}"
+        if detail:
+            text = f"{text}: {detail}"
+        elif smtp is not None and smtp.message:
+            text = f"{text}: {smtp.message}"
+        super().__init__(text)
+        if smtp is not None:
+            self.__cause__ = smtp
+
+    @property
+    def message(self) -> str:
+        """The human-readable detail, if any. Alias of :attr:`detail`."""
+        return self.detail
+
+    @property
+    def retryable(self) -> bool:
+        """Whether retrying the same request may succeed later (429 or 5xx)."""
+        return self.status_code == _TOO_MANY_REQUESTS or self.status_code >= _SERVER_ERROR_MIN
+
+    @property
+    def permanent(self) -> bool:
+        """Whether retrying the same request will not succeed.
+
+        When the submission server supplied an SMTP reply, its class decides;
+        otherwise a 4xx other than ``429`` is permanent.
+        """
+        if self.smtp is not None:
+            return self.smtp.permanent
+        return (
+            _HTTP_CLIENT_ERROR_MIN <= self.status_code < _HTTP_CLIENT_ERROR_MAX
+            and self.status_code != _TOO_MANY_REQUESTS
+        )
+
+
+# Alias matching the Go SDK's SubmissionError name.
+SubmissionError = HTTPError
+
+
 class WebhookError(CorbieError):
-    """Base class for signed endpoint request verification failures."""
+    """Base class for signed request and notification webhook verification failures."""
 
 
 class InvalidSignatureError(WebhookError):
-    """A signed endpoint request's HMAC signature did not match."""
+    """A signed request's or notification delivery's HMAC signature did not match."""
 
 
 class PayloadTooLargeError(WebhookError):
-    """A signed endpoint request body exceeded the configured limit.
+    """A signed request or notification delivery body exceeded the configured limit.
 
     An adapter should report this as HTTP ``413``. The limit is configured with
     ``Verifier.max_body_bytes`` and defaults to 1 MiB.

@@ -8,8 +8,9 @@
 
 A Python SDK for the Corbie **mail-facing** runtime surfaces:
 
-- **SMTP submission** — the root package (`corbie`).
-- **Signed endpoint request verification** — `corbie.webhook`.
+- **SMTP and HTTPS submission** — the root package (`corbie`) and asyncio
+  counterpart (`corbie.aio`).
+- **Signed endpoint and notification webhook verification** — `corbie.webhook`.
 - **Inbound MIME parsing** — `corbie.mime` and `corbie.aio.mime`.
 - **Recipient feedback and RFC 8058 one-click unsubscribe** — `corbie.feedback`.
 - **Client notification events over NATS JetStream** — `corbie.notify` and
@@ -17,7 +18,7 @@ A Python SDK for the Corbie **mail-facing** runtime surfaces:
   events.
 
 It is the Python counterpart of the Go SDK at
-[`github.com/synqronlabs/corbie-go/mail`](https://github.com/synqronlabs/corbie-go/tree/main/mail)
+[`github.com/synqronlabs/corbie-go/v2/mail`](https://pkg.go.dev/github.com/synqronlabs/corbie-go/v2/mail)
 and the TypeScript SDK, and exposes the same capabilities behind an idiomatic
 Python API.
 
@@ -87,33 +88,65 @@ Use `send_raw` to stream an already serialized RFC 5322 message with an explicit
 envelope. The caller is responsible for RFC 5322 correctness.
 
 ```python
+from corbie import Envelope
+
 client.send_raw(
-    {"from": "bounce@acme.example", "to": ["customer@example.com"]},
+    Envelope(sender="bounce@acme.example", recipients=("customer@example.com",)),
     raw_message_bytes,
 )
 ```
 
-### Errors
+### Submitting over HTTPS
 
-Rejected commands raise `SMTPError`; when every recipient is rejected,
-`SMTPTransactionError` is raised with the per-recipient `result`.
+For environments that can make HTTP requests but cannot speak SMTP, pass
+`base_url` to `Client` (or use `HTTPClient`, including in `corbie.aio`) to post
+the message to `POST /v1/messages`. The request uses HTTP Basic auth with the
+same listener credential and puts the envelope in the query string. A `202`
+response returns the same `Result` with `message_ref` set and no per-recipient
+detail.
 
 ```python
-from corbie import SMTPError
+with Client(
+    base_url="https://smtp.corbie.mx",
+    username="crb_tx_ab12cd34ef56",
+    secret=os.environ["CORBIE_SECRET"],
+) as client:
+    result = client.send(message)
+```
+
+HTTPS submission supports composed and raw messages but rejects the SMTP-only
+`DELIVERBY` and `REQUIRETLS` extensions. Refusals raise `HTTPError` with
+`status_code`, `code`, `detail`, `retry_after`, and the underlying `smtp` reply
+when one was returned. `retryable` is true for `429` and `5xx`; retrying is
+never automatic.
+
+### Errors
+
+Rejected SMTP commands raise `SMTPError`; when every recipient is rejected,
+`SMTPTransactionError` is raised with the per-recipient `result`. HTTPS
+submission refusals raise `HTTPError` (also exported as `SubmissionError`).
+
+```python
+from corbie import HTTPError, SMTPError
 
 try:
     client.send(message)
 except SMTPError as error:
     if error.permanent:
         ...  # 5xx: do not retry the same message.
+except HTTPError as error:
+    if error.permanent:
+        ...  # Fix the request, sender identity, or message format.
 ```
 
-## Signed endpoint requests
+## Signed endpoint and webhook verification
 
-A listener's routing script can call a tenant endpoint with `corbie.http`. Corbie
-signs each call with the endpoint's signing secret, not the submission credential.
-Verification stops at the signature because the script decides the request
-body; parse the payload your endpoint defines.
+A listener's routing script can call a tenant endpoint with `corbie.http`, and a
+webhook subscription can POST listener notification events to an endpoint.
+Corbie signs each call with the endpoint's signing secret, not the submission
+credential. Verification stops at the signature because the script decides the
+`corbie.http` request body; parse the payload your endpoint defines, or decode a
+notification delivery into a `NotificationEvent`.
 
 ```python
 import json
@@ -129,10 +162,16 @@ payload = json.loads(request.body)
 caller = request.header(HEADER_LISTENER)  # unsigned context, not authorization
 ```
 
+For a notification webhook delivery, the event type is in `X-Corbie-Event`
+(`accepted`, `attempt`, or `fault`). `verifier.verify_event(request)` verifies
+the same signature and decodes the body into a `NotificationEvent`; the
+`X-Corbie-Webhook-ID` header is stable across retries and can be used to drop
+duplicates.
+
 The signature is HMAC-SHA256 over a canonical request string and is sent in the
-`X-Corbie-*` headers. `X-Corbie-Listener` and `X-Corbie-Revision` identify
-the script call but are not part of the signature. The signing secret is used
-as literal key bytes; do not base64-decode it.
+`X-Corbie-*` headers. `X-Corbie-Listener`, `X-Corbie-Revision`, and
+`X-Corbie-Event` identify the call but are not part of the signature. The
+signing secret is used as literal key bytes; do not base64-decode it.
 
 An endpoint configured with a stored credential is called with that credential
 header instead of Corbie's signature. Those calls carry no `X-Corbie-*`
@@ -180,7 +219,8 @@ Consume the durable mail events a listener publishes over NATS JetStream. This
 needs the `notify` extra and the listener's credential. An accepted event
 carries the listener's routing-script decision, including staged effects, skips,
 script log lines, and any fault. A sampled MTA fault event explains a script
-fault that deferred the transaction.
+fault that deferred the transaction. The same events can instead be POSTed to a
+listener webhook subscription and verified with `corbie.webhook`.
 
 ```python
 from corbie.notify import NotificationClient

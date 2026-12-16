@@ -1,4 +1,4 @@
-"""Framework-neutral signed endpoint request representation and adapters."""
+"""Framework-neutral signed request representation and adapters."""
 
 from __future__ import annotations
 
@@ -13,9 +13,11 @@ __all__ = ["WebhookRequest"]
 
 @dataclass(frozen=True, slots=True)
 class WebhookRequest:
-    """The parts of an inbound signed endpoint request the signature covers.
+    """The parts of an inbound signed request the signature covers.
 
-    Header names are stored lowercased so lookups are case-insensitive.
+    This covers both ``corbie.http`` endpoint calls and notification webhook
+    deliveries. Header names are stored lowercased so lookups are
+    case-insensitive.
 
     Attributes:
         method: The HTTP method.

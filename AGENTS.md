@@ -5,8 +5,10 @@
 `corbie-py` is the Python SDK for the **mail-facing** Corbie runtime
 surfaces:
 
-- **SMTP submission** — the root package (`corbie`).
-- **Signed endpoint request verification** — `corbie.webhook`.
+- **SMTP and HTTPS submission** — the root package (`corbie`), including the
+  asyncio client in `corbie.aio`.
+- **Signed endpoint request and notification webhook verification** —
+  `corbie.webhook`.
 - **Inbound MIME parsing** — `corbie.mime` and `corbie.aio.mime`. Raw-message
   access comes from an accepted notification.
 - **Recipient feedback and RFC 8058 one-click unsubscribe** — `corbie.feedback`.

@@ -9,8 +9,10 @@ from urllib.parse import urlsplit
 
 import pytest
 
-from corbie.errors import InvalidSignatureError, PayloadTooLargeError, WebhookError
+from corbie.errors import DecodeError, InvalidSignatureError, PayloadTooLargeError, WebhookError
+from corbie.notify import NotificationEvent, NotificationKind
 from corbie.webhook import (
+    HEADER_EVENT,
     HEADER_LISTENER,
     HEADER_REVISION,
     HEADER_SIGNATURE,
@@ -19,6 +21,7 @@ from corbie.webhook import (
     HEADER_WEBHOOK_ID,
     Verifier,
     WebhookRequest,
+    decode_event,
 )
 
 if TYPE_CHECKING:
@@ -112,6 +115,7 @@ def test_exposes_the_listener_and_revision_header_names() -> None:
     assert HEADER_SIGNATURE_KID == "x-corbie-signature-kid"
     assert HEADER_LISTENER == "x-corbie-listener"
     assert HEADER_REVISION == "x-corbie-revision"
+    assert HEADER_EVENT == "x-corbie-event"
 
 
 def test_listener_and_revision_are_unsigned_context() -> None:
@@ -218,3 +222,64 @@ def test_request_target_is_signed() -> None:
 def test_invalid_options(kwargs: dict[str, object]) -> None:
     with pytest.raises(ValueError):
         Verifier(**kwargs)  # type: ignore[arg-type]
+
+
+ATTEMPT_BODY = (
+    '{"channel":"smtp","task_id":"task-1","tenant_id":"tenant-1",'
+    '"listener_id":"listener-1","status":"delivered","attempt":1,'
+    '"occurred_at_utc":1700000000}'
+)
+
+
+def test_verify_event_decodes_attempt_delivery() -> None:
+    request = make_request(ATTEMPT_BODY, **{HEADER_EVENT: "attempt"})
+    verifier = Verifier(secret=SECRET, clock=fixed_clock(1700000000))
+    event = verifier.verify_event(request)
+    assert isinstance(event, NotificationEvent)
+    assert event.kind is NotificationKind.ATTEMPT
+    assert event.attempt is not None
+    assert event.attempt.task_id == "task-1"
+    assert event.attempt.status == "delivered"
+    assert verifier.verify_notification(request) == event
+
+
+def test_verify_event_requires_event_header() -> None:
+    request = make_request(ATTEMPT_BODY)
+    verifier = Verifier(secret=SECRET, clock=fixed_clock(1700000000))
+    with pytest.raises(WebhookError, match="event header"):
+        verifier.verify_event(request)
+
+
+def test_verify_event_checks_signature_before_event_header() -> None:
+    request = make_request(ATTEMPT_BODY, secret=OTHER_SECRET, **{HEADER_EVENT: "attempt"})
+    verifier = Verifier(secret=SECRET, clock=fixed_clock(1700000000))
+    with pytest.raises(InvalidSignatureError):
+        verifier.verify_event(request)
+
+
+def test_verify_event_rejects_oversized_body() -> None:
+    request = make_request(ATTEMPT_BODY, **{HEADER_EVENT: "attempt"})
+    verifier = Verifier(
+        secret=SECRET,
+        clock=fixed_clock(1700000000),
+        max_body_bytes=16,
+    )
+    with pytest.raises(PayloadTooLargeError):
+        verifier.verify_event(request)
+
+
+def test_verify_event_probes_unknown_kind_and_rejects_bad_body() -> None:
+    request = make_request(ATTEMPT_BODY, **{HEADER_EVENT: "future_event"})
+    verifier = Verifier(secret=SECRET, clock=fixed_clock(1700000000))
+    assert verifier.verify_event(request).kind is NotificationKind.ATTEMPT
+
+    invalid = make_request("{", **{HEADER_EVENT: "attempt"})
+    with pytest.raises(DecodeError):
+        verifier.verify_event(invalid)
+
+
+def test_webhook_decode_event_exports_notify_decoder() -> None:
+    event = decode_event(" attempt ", ATTEMPT_BODY.encode())
+    assert event.kind is NotificationKind.ATTEMPT
+    assert event.attempt is not None
+    assert event.attempt.task_id == "task-1"

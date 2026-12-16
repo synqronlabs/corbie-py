@@ -11,7 +11,7 @@ The reference is generated from the source with
 
 ::: corbie.aio
 
-## Signed endpoint requests
+## Signed endpoint and webhook verification
 
 ::: corbie.webhook
 

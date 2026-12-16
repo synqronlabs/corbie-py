@@ -32,8 +32,8 @@ class TerminalAction(StrEnum):
     UNSPECIFIED = "TERMINAL_ACTION_TYPE_UNSPECIFIED"
     DELIVER_DEDICATED = "TERMINAL_ACTION_TYPE_DELIVER_DEDICATED"
     SMARTHOST_RELAY = "TERMINAL_ACTION_TYPE_SMARTHOST_RELAY"
+    # Retained because the wire enum keeps it; terminal webhook delivery was removed.
     DELIVER_WEBHOOK = "TERMINAL_ACTION_TYPE_DELIVER_WEBHOOK"
-    # Retained because the wire enum keeps it. Webhook delivery was removed.
     SMTP_FORWARD = "TERMINAL_ACTION_TYPE_SMTP_FORWARD"
     RELAY = "TERMINAL_ACTION_TYPE_RELAY"
     S3_STORE = "TERMINAL_ACTION_TYPE_S3_STORE"

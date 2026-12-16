@@ -1,10 +1,12 @@
 # Notifications
 
-The notification stream is Corbie's only push channel for mail events. It
-publishes the durable events a listener produces over NATS JetStream, using the
-same API key as SMTP submission. Notifications are off by default; enable them
-for the listener with the Corbie administrative API first, which creates the
-durable consumer the client reads from.
+The notification stream is Corbie's pull channel for mail events. It publishes
+the durable events a listener produces over NATS JetStream, using the same
+credential as submission. Notifications are off by default; enable them for the
+listener with the Corbie administrative API first, which creates the durable
+consumer the client reads from. The same events can also be delivered over
+signed HTTP webhooks by creating a listener webhook subscription and verifying
+the deliveries with `corbie.webhook`.
 
 This surface needs the optional `notify` extra, which installs the NATS
 transport:
@@ -19,12 +21,11 @@ The rest of the SDK stays dependency-free.
 
 ## Events
 
-Each event is one of three kinds. The kind is the final token of the NATS
-subject (`accepted`, `attempt`, or `fault`). When the subject is unavailable,
-the SDK probes the body: an attempt carries a `channel`, an accepted event
-carries a `routing_decision`, and a fault event carries a top-level `fault`.
-The removed `event_type` field is not required; events that still carry it
-during the stream's retention window decode normally.
+Each event is one of three kinds. On the notification stream the kind is the
+final token of the NATS subject (`accepted`, `attempt`, or `fault`). When the
+subject is unavailable, the SDK probes the body: an attempt carries a `channel`,
+an accepted event carries a `routing_decision`, and a fault event carries a
+top-level `fault`.
 
 - `accepted` — a message the listener accepted after its routing script
   resolved, decoded into `corbie.notify.AcceptedMessage`. It carries the SMTP
@@ -43,10 +44,15 @@ during the stream's retention window decode normally.
 
 Every kind carries `message_ref`, the Corbie message reference. For an
 outbound listener it is the value a submission reply reports as
-`message_ref=`, so it joins an event back to the send that produced it: `send()`
-returns the same value as `SendResult.message_ref`. It is the only identifier in
-an event the caller already holds, and it groups the attempts of a fan-out that
-otherwise have distinct task ids.
+`message_ref=`, so it joins an event back to the send that produced it:
+`send()` returns the same value as `result.message_ref`. It is the only
+identifier in an event the caller already holds, and it groups the attempts of
+a fan-out that otherwise have distinct task ids.
+
+`decode_event(kind, body)` decodes an event from an explicit kind, such as the
+`X-Corbie-Event` header of a webhook delivery; `decode_notification(subject,
+body)` derives the kind from the final token of a NATS subject.
+`decode_event` probes the body when the kind is empty or unrecognized.
 
 ### Routing decisions
 
@@ -101,6 +107,36 @@ if event.kind is NotificationKind.FAULT and event.fault is not None:
     for call in fault.http_calls:
         print(call.endpoint, call.status, call.cached)
 ```
+
+## Receiving events on a webhook
+
+A listener webhook subscription POSTs the same event JSON to a registered
+endpoint instead of pulling it over NATS. Each delivery carries
+`Content-Type: application/json`, the event type in `X-Corbie-Event`
+(`accepted`, `attempt`, or `fault`), the listener in `X-Corbie-Listener`, and a
+stable event ID in `X-Corbie-Webhook-ID`. The request is signed with the
+endpoint's signing secret exactly like a `corbie.http` call, or carries the
+endpoint's stored credential instead.
+
+```python
+from corbie.webhook import Verifier, WebhookRequest
+
+verifier = Verifier(secret=endpoint_secret)
+request = WebhookRequest.create(method, url, headers, body)  # any adapter
+event = verifier.verify_event(request)
+if event.accepted is not None:
+    handle_accepted(event.accepted)
+```
+
+`verify_event` checks the signature, requires `X-Corbie-Event`, and decodes the
+body into a `NotificationEvent`. Return any `2xx` status to acknowledge the
+delivery; anything else is retried by Corbie. Ignore event types you do not
+recognize. See [Signed endpoint and webhook verification](webhooks.md) for the
+signature details and error mapping.
+
+An endpoint configured with a stored credential receives its credential header
+instead of the signature and `X-Corbie-*` headers, so validate that credential
+yourself.
 
 ## Synchronous client
 
@@ -178,5 +214,5 @@ A handler may be a plain callable or a coroutine function. Cancelling the
 The stream keeps events for 24 hours from creation regardless of
 acknowledgement. Acknowledging stops redelivery; it does not remove the event.
 A client that is offline longer than the retention window cannot recover the
-gap. Connections that share one API key share one consumer, so events are
-distributed between them rather than duplicated to each.
+gap. Connections that share one listener credential share one consumer, so
+events are distributed between them rather than duplicated to each.

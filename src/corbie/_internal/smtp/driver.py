@@ -105,8 +105,8 @@ class ConnectionConfig:
         host: The submission server host.
         port: The submission server port.
         local_name: The name sent in ``EHLO``.
-        username: The submission API key username.
-        password: The submission API key secret.
+        username: The submission credential username.
+        password: The submission credential secret.
         tls_context: The STARTTLS context; a verifying default is used when
             `None`.
         starttls: Whether to issue ``STARTTLS`` when advertised.

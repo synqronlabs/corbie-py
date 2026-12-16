@@ -39,6 +39,7 @@ __all__ = [
     "NotificationEvent",
     "NotificationKind",
     "StatusOutcome",
+    "decode_event",
     "decode_notification",
 ]
 
@@ -221,8 +222,31 @@ _ATTEMPT = "attempt"
 _FAULT = "fault"
 
 
+def decode_event(kind: str, body: bytes | bytearray | memoryview) -> NotificationEvent:
+    """Decode one notification event from its kind and raw JSON body.
+
+    `kind` is the event type, such as ``accepted``, ``attempt``, or ``fault``,
+    as carried by a webhook ``X-Corbie-Event`` header or the final token of a
+    NATS notification subject. When `kind` is empty or unrecognized, the body
+    is probed for its shape.
+
+    Args:
+        kind: The event type.
+        body: The raw JSON body bytes.
+
+    Returns:
+        The decoded notification.
+
+    Raises:
+        DecodeError: The body is not valid JSON, has a field of the wrong type,
+            or cannot be identified.
+    """
+    normalized = kind.strip()
+    return _decode_kind(normalized, normalized, bytes(body))
+
+
 def decode_notification(subject: str, body: bytes) -> NotificationEvent:
-    """Decode one notification body.
+    """Decode one notification body published to a notification subject.
 
     The event kind is the final token of `subject`. When the subject is
     unavailable or unrecognized, the body is probed: an attempt carries a
@@ -240,8 +264,11 @@ def decode_notification(subject: str, body: bytes) -> NotificationEvent:
         DecodeError: The body is not valid JSON, has a field of the wrong type,
             or cannot be identified.
     """
+    return _decode_kind(_subject_kind(subject), subject, bytes(body))
+
+
+def _decode_kind(kind: str, subject: str, body: bytes) -> NotificationEvent:
     source = _parse(subject, body)
-    kind = _subject_kind(subject)
     if kind == _ACCEPTED:
         return NotificationEvent(NotificationKind.ACCEPTED, accepted=_accepted(subject, source))
     if kind == _ATTEMPT:

@@ -7,6 +7,7 @@ import pytest
 from corbie.errors import (
     CorbieError,
     FeedbackError,
+    HTTPError,
     InvalidSignatureError,
     PayloadTooLargeError,
     RawEmailError,
@@ -15,6 +16,7 @@ from corbie.errors import (
     SMTPProtocolError,
     SMTPTimeoutError,
     SMTPTransactionError,
+    SubmissionError,
     WebhookError,
 )
 
@@ -82,3 +84,45 @@ def test_feedback_error_formatting() -> None:
         str(FeedbackError(404, "message evidence not found"))
         == "feedback: request failed with status 404: message evidence not found"
     )
+
+
+@pytest.mark.parametrize(
+    ("status", "permanent", "retryable"),
+    [
+        (0, False, False),
+        (400, True, False),
+        (403, True, False),
+        (429, False, True),
+        (500, False, True),
+        (503, False, True),
+    ],
+)
+def test_http_error_predicates(status: int, permanent: bool, retryable: bool) -> None:
+    error = HTTPError(status)
+    assert error.permanent is permanent
+    assert error.retryable is retryable
+
+
+def test_http_error_carries_smtp_reply() -> None:
+    smtp = SMTPError(550, "not permitted", "5.7.1")
+    error = HTTPError(403, "not_permitted", "sender denied", 30.0, smtp)
+    assert error.status_code == 403
+    assert error.code == "not_permitted"
+    assert error.detail == "sender denied"
+    assert error.message == "sender denied"
+    assert error.retry_after == 30.0
+    assert error.smtp is smtp
+    assert error.__cause__ is smtp
+    assert error.permanent is True
+    assert error.retryable is False
+    assert str(error) == "mail: HTTP submission 403 not_permitted: sender denied"
+    assert SubmissionError is HTTPError
+
+
+def test_http_error_smtp_reply_decides_permanent() -> None:
+    transient = HTTPError(403, detail="", smtp=SMTPError(450, "try later"))
+    assert transient.permanent is False
+    assert str(transient) == "mail: HTTP submission 403: try later"
+    permanent = HTTPError(503, smtp=SMTPError(550, "no"))
+    assert permanent.permanent is True
+    assert permanent.retryable is True

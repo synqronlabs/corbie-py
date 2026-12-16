@@ -5,7 +5,7 @@ build-backend = "hatchling.build"
 [project]
 name = "corbie"
 dynamic = ["version"]
-description = "Python SDK for the Corbie mail runtime: SMTP submission, signed endpoint verification, notifications, MIME parsing, and recipient feedback."
+description = "Python SDK for the Corbie mail runtime: SMTP and HTTPS submission, signed endpoint and webhook verification, notifications, MIME parsing, and recipient feedback."
 readme = "README.md"
 license = "Apache-2.0"
 license-files = ["LICENSE", "NOTICE"]

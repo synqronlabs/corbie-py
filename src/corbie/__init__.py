@@ -1,9 +1,9 @@
 """The official Python SDK for the Corbie mail runtime.
 
-The root package exposes SMTP submission. Signed endpoint verification,
-notification consumption, inbound MIME parsing, and feedback live in
-:mod:`corbie.webhook`, :mod:`corbie.notify`, :mod:`corbie.mime`, and
-:mod:`corbie.feedback`.
+The root package exposes SMTP and HTTPS submission. Signed endpoint and
+notification webhook verification, notification consumption, inbound MIME
+parsing, and feedback live in :mod:`corbie.webhook`, :mod:`corbie.notify`,
+:mod:`corbie.mime`, and :mod:`corbie.feedback`.
 
 Control-plane administration (tenants, domains, suppressions, analytics) is out
 of scope and is served by the separate Corbie control-plane SDK.
@@ -13,11 +13,12 @@ from __future__ import annotations
 
 from importlib.metadata import PackageNotFoundError, version
 
-from corbie.client import DEFAULT_ADDRESS_PORT, Client
+from corbie.client import DEFAULT_ADDRESS_PORT, Client, HTTPClient
 from corbie.errors import (
     CorbieError,
     DecodeError,
     FeedbackError,
+    HTTPError,
     InvalidSignatureError,
     MimeError,
     MimeNestingError,
@@ -31,6 +32,7 @@ from corbie.errors import (
     SMTPProtocolError,
     SMTPTimeoutError,
     SMTPTransactionError,
+    SubmissionError,
     WebhookError,
 )
 from corbie.message import (
@@ -53,6 +55,8 @@ __all__ = [
     "DeliveryByMode",
     "Envelope",
     "FeedbackError",
+    "HTTPClient",
+    "HTTPError",
     "Header",
     "InvalidSignatureError",
     "Message",
@@ -70,6 +74,7 @@ __all__ = [
     "SMTPProtocolError",
     "SMTPTimeoutError",
     "SMTPTransactionError",
+    "SubmissionError",
     "WebhookError",
     "__version__",
 ]

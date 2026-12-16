@@ -31,8 +31,8 @@ theme:
 
 nav:
   - Home: index.md
-  - SMTP submission: submission.md
-  - Signed endpoint requests: webhooks.md
+  - SMTP and HTTPS submission: submission.md
+  - Signed endpoint and webhook verification: webhooks.md
   - MIME parsing: mime.md
   - Feedback: feedback.md
   - Notifications: notifications.md

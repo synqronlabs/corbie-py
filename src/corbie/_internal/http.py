@@ -15,6 +15,7 @@ from dataclasses import dataclass, field
 from typing import TYPE_CHECKING, Protocol
 
 if TYPE_CHECKING:
+    import ssl
     from collections.abc import Mapping
 
 __all__ = [
@@ -78,7 +79,18 @@ class AsyncTransport(Protocol):
 
 
 class UrllibTransport:
-    """A synchronous transport backed by :mod:`urllib.request`."""
+    """A synchronous transport backed by :mod:`urllib.request`.
+
+    Args:
+        tls: An optional TLS context for HTTPS requests. The default uses the
+            platform's certificate store and verification defaults.
+    """
+
+    __slots__ = ("_tls",)
+
+    def __init__(self, *, tls: ssl.SSLContext | None = None) -> None:
+        """Initialize the transport."""
+        self._tls = tls
 
     def request(
         self,
@@ -94,9 +106,13 @@ class UrllibTransport:
             url, data=body, headers=dict(headers), method=method
         )
         try:
-            with urllib.request.urlopen(  # noqa: S310 - callers supply http(s) URLs
-                request, timeout=timeout
-            ) as response:
+            if self._tls is None:
+                with urllib.request.urlopen(  # noqa: S310 - callers supply http(s) URLs
+                    request, timeout=timeout
+                ) as response:
+                    return _response(response.status, response.reason, response)
+            opener = urllib.request.build_opener(urllib.request.HTTPSHandler(context=self._tls))
+            with opener.open(request, timeout=timeout) as response:
                 return _response(response.status, response.reason, response)
         except urllib.error.HTTPError as error:
             return _response(error.code, error.reason, error)

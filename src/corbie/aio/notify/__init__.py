@@ -28,6 +28,7 @@ from corbie.notify.event import (
     NotificationEvent,
     NotificationKind,
     StatusOutcome,
+    decode_event,
     decode_notification,
 )
 from corbie.notify.handler import (
@@ -75,5 +76,6 @@ __all__ = [
     "StopConsuming",
     "TerminalAction",
     "Verdicts",
+    "decode_event",
     "decode_notification",
 ]

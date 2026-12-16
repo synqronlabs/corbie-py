@@ -13,6 +13,7 @@ from corbie.notify import (
     RoutingIntentKind,
     StatusOutcome,
     TerminalAction,
+    decode_event,
 )
 from corbie.notify.event import decode_notification
 
@@ -317,6 +318,29 @@ def test_decodes_a_sampled_fault_event() -> None:
     assert fault.http_calls[0].endpoint == "risk"
     assert fault.http_calls[0].cached is True
     assert fault.suppressed_faults == 7
+
+
+@pytest.mark.parametrize(
+    ("kind", "body", "expected"),
+    [
+        ("accepted", ACCEPTED_BODY, NotificationKind.ACCEPTED),
+        (" attempt ", SMTP_ATTEMPT_BODY, NotificationKind.ATTEMPT),
+        ("fault", FAULT_BODY, NotificationKind.FAULT),
+        ("unknown", SMTP_ATTEMPT_BODY, NotificationKind.ATTEMPT),
+        ("", ACCEPTED_BODY, NotificationKind.ACCEPTED),
+    ],
+)
+def test_decode_event_decodes_or_probes_by_kind(
+    kind: str, body: bytes, expected: NotificationKind
+) -> None:
+    event = decode_event(kind, body)
+    assert event.kind is expected
+
+
+def test_decode_event_uses_kind_as_error_subject() -> None:
+    with pytest.raises(DecodeError) as info:
+        decode_event(" attempt ", b"{")
+    assert info.value.subject == "attempt"
 
 
 def test_decodes_fault_without_optional_http_calls() -> None:

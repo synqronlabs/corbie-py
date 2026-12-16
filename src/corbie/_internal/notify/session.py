@@ -165,8 +165,8 @@ async def open_session(
 
     Args:
         url: The ``ws://`` or ``wss://`` notification tier URL.
-        username: The listener API key prefix.
-        secret: The listener API key secret.
+        username: The listener credential username.
+        secret: The listener credential secret.
         listener: The listener identifier, used for the inbox prefix.
         consumer: The durable consumer name to bind.
         connect_timeout: The connection timeout in whole seconds.

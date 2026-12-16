@@ -50,8 +50,8 @@ class Options:
 
     Attributes:
         url: The normalized notification tier WebSocket URL.
-        username: The listener API key prefix.
-        secret: The listener API key secret.
+        username: The listener credential username.
+        secret: The listener credential secret.
         listener: The listener identifier.
         consumer: The durable consumer name.
         connect_timeout: The connection deadline in seconds.

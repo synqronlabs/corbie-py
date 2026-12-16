@@ -1,7 +1,7 @@
 """Asynchronous Corbie client notification consumer.
 
 Consumes the durable mail events a listener publishes over NATS JetStream,
-using the same API key as SMTP submission. The transport requires the optional
+using the listener's credential. The transport requires the optional
 ``notify`` extra: install ``corbie[notify]``.
 """
 
@@ -42,11 +42,11 @@ class NotificationClient:
     Notifications are off by default; enable them for the listener with the
     Corbie administrative API first, which creates the durable consumer this
     client reads from. The connection authenticates with the listener's
-    ordinary API key and is granted access only to that listener's consumer.
+    submission credential and is granted access only to that listener's consumer.
 
     A client is safe for concurrent use. A `consume` call and an `events`
     iterator share the durable consumer with any other client using the same
-    API key: events are distributed between them, not duplicated to each.
+    credential: events are distributed between them, not duplicated to each.
 
     Use :meth:`connect` to build a connected client; do not construct one
     directly. A client is an async context manager.
@@ -55,9 +55,9 @@ class NotificationClient:
         url: The client notification tier WebSocket URL, for example
             ``wss://nats.corbie.sh``. Only the ``ws`` and ``wss`` schemes are
             accepted.
-        username: The listener API key prefix, for example
+        username: The listener credential username, for example
             ``crb_tx_ab12cd34ef56``.
-        secret: The listener API key secret. Treat it as a secret and do not
+        secret: The listener credential secret. Treat it as a secret and do not
             log it.
         listener: The listener whose events are consumed. It must not contain
             ``.``, ``*``, ``>``, ``/``, a backslash, or whitespace.
@@ -122,8 +122,8 @@ class NotificationClient:
 
         Args:
             url: The notification tier WebSocket URL (``ws://`` or ``wss://``).
-            username: The listener API key prefix.
-            secret: The listener API key secret.
+            username: The listener credential username.
+            secret: The listener credential secret.
             listener: The listener whose events are consumed.
             consumer: An optional durable consumer name override.
             connect_timeout: The connection deadline in seconds.
@@ -135,7 +135,7 @@ class NotificationClient:
 
         Raises:
             ValueError: An option is missing or invalid.
-            NotificationError: The connection failed, the API key was rejected,
+            NotificationError: The connection failed, the credential was rejected,
                 or the optional ``notify`` extra is not installed.
         """
         client = cls(
