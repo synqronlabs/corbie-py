@@ -9,6 +9,17 @@ Entries are assembled from the fragments in `changelog.d/` by
 
 <!-- towncrier release notes start -->
 
+## 2.1.0 - 2026-12-16
+
+### Features
+
+- Add HTTPS submission to the synchronous and asyncio clients, including the
+  `HTTPClient` convenience class, `HTTPError`/`SubmissionError`, bounded response
+  handling, and `Retry-After` parsing. Add signed notification webhook delivery
+  support with `Verifier.verify_event`, `X-Corbie-Event`, and `decode_event`, and
+  align documentation and examples with the open-source Corbie mail runtime.
+
+
 ## 2.0.0 - 2026-12-09
 
 ### Breaking Changes
